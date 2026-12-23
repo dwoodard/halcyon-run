@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 export const skip = CHROME ? false : "Chrome not found, set CHROME to its path";
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".glb": "model/gltf-binary", ".png": "image/png" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".glb": "model/gltf-binary", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch() {
@@ -30,7 +30,7 @@ export async function launch() {
   const send = async (method, params = {}) => { const r = await new Promise((done) => { waiting.set(++id, done); ws.send(JSON.stringify({ id, method, params })); }); if (r.error) throw new Error(`${method}: ${r.error.message}`); return r.result; };
   await send("Runtime.enable"); await send("Page.enable");
   const page = {
-    send, errors, requested,
+    send, errors, requested, origin: `http://127.0.0.1:${server.address().port}`,
     async js(expression) { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
     async until(expression, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await page.js(`!!(${expression})`)) return; await sleep(25); } throw new Error(`timed out waiting for ${expression}. Page says: ${await page.js("document.getElementById('go')?.textContent + ' / ' + document.getElementById('sub')?.textContent")}. Errors: ${errors.join(' | ') || 'none'}. Requested: ${requested.join(' ')}`); },
     async open(query = "seed=7") { await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/?${query}` }); await page.until("window.__run && !document.getElementById('go').disabled", 20000); await sleep(300); },

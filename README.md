@@ -2,7 +2,7 @@
 
 An endless night ride through city traffic, with ramps, tricks and Tony Hawk style chains. It runs in the browser with three.js, and the models are made with [Sculta](https://github.com/wrong-nebula/sculta).
 
-![The city kit](kit.png)
+<img src="icon/icon-512.png" width="256" alt="The Halcyon leaping over the city in front of a neon moon">
 
 ## Play
 
@@ -42,4 +42,5 @@ The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys
 - `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.
 - `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.
 - `kit.sp`: the city, traffic and ramp models. `./build.sh` rebuilds `kit.glb` and needs the `sculta` command.
+- `icon/`: the app icon, rendered from the 3D bike. `node icon/build.mjs` rebuilds it.
 - `models/halcyon/`: the bike, the rider and the rider rig.
