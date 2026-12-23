@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Renders the app icon from the real bike. window.shoot({ ...look }) returns a PNG data URL; icon/build.mjs drives it. -->
+<html><head><meta charset="utf-8"><base href="../">
+<style>body { margin: 0; background: #000; } canvas { display: block; }</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }</script></head>
+<body><script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { loadBike } from "./bike.js";
+import { rng } from "./sim.js";
+
+const N = 1024, renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(N, N); document.body.append(renderer.domElement);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.38;
+const light = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.position.set(x, y, z); scene.add(l); return l; };
+light(0xfff0e0, 1.9, 4, 6, 3).castShadow = true; light(0x20d0ff, 5, -3, 2.5, -5); light(0xff2a90, 4, -4, 1, 5);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(N, N, { samples: 8, type: THREE.HalfFloatType })), bloom = new UnrealBloomPass(new THREE.Vector2(N, N), 0.4, 0.5, 0.9);
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+const bike = await loadBike({ scene, camera, renderer }); scene.add(bike.vehicle);
+
+const BACK = {
+  // city lights stretched into a tunnel around a vanishing point
+  streaks(g, [vx, vy]) {
+    g.fillStyle = "#05060f"; g.fillRect(0, 0, N, N); const r = rng(11), core = g.createRadialGradient(vx, vy, 0, vx, vy, N * 0.75); core.addColorStop(0, "#5a7dff"); core.addColorStop(0.12, "#3a2a9a"); core.addColorStop(0.45, "#160d3a"); core.addColorStop(1, "#04050d"); g.fillStyle = core; g.fillRect(0, 0, N, N);
+    g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+    for (let i = 0; i < 150; i++) {
+      const a = r() * 6.283, d = 90 + r() * 420, l = 80 + d * (0.5 + r()), c = ["#19c8ff", "#19c8ff", "#ff2a90", "#7a4bff", "#ffb050"][Math.floor(r() * 5)], p = (q) => [vx + Math.cos(a) * q, vy + Math.sin(a) * q];
+      const s = g.createLinearGradient(...p(d), ...p(d + l)); s.addColorStop(0, c + "00"); s.addColorStop(1, c); g.strokeStyle = s; g.lineWidth = 2 + (d / 512) * 9 * r(); g.beginPath(); g.moveTo(...p(d)); g.lineTo(...p(d + l)); g.stroke();
+    }
+    g.globalCompositeOperation = "source-over";
+  },
+  // one huge neon disc with the skyline cut into it
+  disc(g) {
+    g.fillStyle = "#070918"; g.fillRect(0, 0, N, N); const x = N * 0.5, y = N * 0.47, R = N * 0.41;
+    const halo = g.createRadialGradient(x, y, R * 0.9, x, y, R * 1.7); halo.addColorStop(0, "#1b6dff99"); halo.addColorStop(1, "#1b6dff00"); g.fillStyle = halo; g.fillRect(0, 0, N, N);
+    const f = g.createLinearGradient(0, y - R, 0, y + R); f.addColorStop(0, "#12e6ff"); f.addColorStop(0.42, "#0a9dff"); f.addColorStop(0.75, "#5a2cff"); f.addColorStop(1, "#ff2a90"); g.fillStyle = f; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+    const r = rng(5); g.fillStyle = "#0a0d24"; for (let i = 0, bx = 0; bx < N; i++) { const w = 46 + r() * 60, h = 90 + r() * 230 * (0.3 + Math.abs(bx - N / 2) / N * 1.7), top = N * 0.84 - h; g.fillRect(bx, top, w, h + N);
+      g.save(); g.fillStyle = ["#ffc56a", "#4fd8ff"][i % 2]; for (let wy = top + 16; wy < N * 0.9; wy += 24) for (let wx = bx + 9; wx < bx + w - 14; wx += 17) if (r() < 0.38) g.fillRect(wx, wy, 9, 7); g.restore(); bx += w; }
+    const low = g.createLinearGradient(0, N * 0.6, 0, N); low.addColorStop(0, "#07091800"); low.addColorStop(0.85, "#070918"); g.fillStyle = low; g.fillRect(0, 0, N, N);
+  },
+};
+window.shoot = ({ back = "streaks", pos, look, fov, lean = -0.5, yaw = 0, tilt = 0, vanish = [512, 430], wheelie = 0, bloomPower = 0.4, flare = 1 }) => {
+  const c = document.createElement("canvas"); c.width = c.height = N; BACK[back](c.getContext("2d"), vanish); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+  bike.vehicle.rotation.y = yaw; for (let i = 0; i < 90; i++) bike.update(1, 1 / 30, { v: 60, lean, steer: 0, accel: 0, brake: false, boost: false, crash: 0, crashSide: 1, lookIn: 0, air: false, vz: 0, spin: 0, flip: 0, grab: null, charge: 0, wheelie, manual: null, grind: 0, bal: 0, onRamp: false });
+  camera.position.set(...pos); camera.fov = fov; camera.up.set(0, 1, 0); camera.lookAt(...look); camera.rotateZ(tilt); camera.updateProjectionMatrix(); bloom.strength = bloomPower; composer.render();
+  // lens flare and grade on top
+  const o = document.createElement("canvas"); o.width = o.height = N; const g = o.getContext("2d"); g.drawImage(renderer.domElement, 0, 0); scene.updateMatrixWorld(true);
+  let h; bike.vehicle.traverse((m) => { if (m.name === "headlight") h = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).project(camera); });
+  const x = (h.x + 1) * N / 2, y = (1 - h.y) * N / 2; g.globalCompositeOperation = "lighter";
+  const glow = (rx, ry, stops) => { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([a, c]) => q.addColorStop(a, c)); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  glow(170 * flare, 170 * flare, [[0, "#fff"], [0.12, "#fff4dcdd"], [0.35, "#ffb87044"], [1, "#0000"]]); glow(620 * flare, 9 * flare, [[0, "#fff"], [0.4, "#7fdcff88"], [1, "#0000"]]);
+  return o.toDataURL();
+};
+window.ready = true;
+</script></body></html>
