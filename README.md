@@ -25,9 +25,21 @@ python3 -m http.server 8000
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
+On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
+
+## Tests
+
+```bash
+node --test
+```
+
+The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys and layout with a recorded baseline, so mobile work cannot change them.
+
 ## Files
 
-- `sim.js`: the rules and all tuning numbers, with no rendering. Test with `node --test sim.test.mjs`.
+- `touch.js`: the mobile controls. Desktop never loads it.
+
+- `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.
 - `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.
 - `kit.sp`: the city, traffic and ramp models. `./build.sh` rebuilds `kit.glb` and needs the `sculta` command.
 - `models/halcyon/`: the bike, the rider and the rider rig.

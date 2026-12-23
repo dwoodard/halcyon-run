@@ -76,13 +76,14 @@ addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; cam
 
 // ---- state: "title" runs the autopilot demo behind the menu, "play" is the player's endless ride
 const audio = createAudio(), held = new Set();
+let touch = null;   // phones and tablets only, see the end of this file
 let bike, world, game, state = "title", paused = false, best = 0, cam = 0, crashSide = 1;
 try { best = +localStorage.getItem("halcyon-run-best-chains") || 0; } catch {}
 const newSeed = () => +params.get("seed") || (Math.random() * 1e9) | 0;
 function begin(next) { game = new Game(newSeed()); state = next; paused = false; acc = 0; world.reset(game); snapCam = true; document.body.classList.toggle("play", next === "play"); }
 function play() { if ($("go").disabled) return; audio.start(); if (paused) return pause(false); begin("play"); toast("Go"); }
 function menu(title, accent, sub, button) { $("title").replaceChildren(title, Object.assign(document.createElement("span"), { textContent: accent })); $("sub").textContent = sub; $("go").textContent = button; document.body.classList.remove("play"); $("go").focus(); }
-function pause(on) { if (state !== "play") return; paused = on; held.clear(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
+function pause(on) { if (state !== "play") return; paused = on; held.clear(); touch?.release(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
 // the ride never ends, so the best score is saved on pause, crash and leaving the page
 function saveBest() { if (state !== "play" || params.has("bot") || game.score <= best) return; best = Math.round(game.score); try { localStorage.setItem("halcyon-run-best-chains", best); } catch {} }
 const stats = () => `${(game.s / 1000).toFixed(1)} km, sector ${game.sector}
@@ -103,7 +104,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => held.delete(e.code)); addEventListener("blur", () => held.clear());   // focus can flicker (overlays, extensions), so only a hidden tab pauses
  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
-function input() { const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, nohands: !!k.nohands, superman: !!k.superman }; }
+function input() { if (touch && !held.size) return touch.input(game); const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, nohands: !!k.nohands, superman: !!k.superman }; }
 
 // ---- HUD
 let trickT = 0, toastT = 0, flash = 0, shake = 0;
@@ -183,6 +184,8 @@ function frame() {
 
 try {
   [bike, world] = await Promise.all([loadBike({ scene, camera, renderer }), loadWorld(scene)]);
+  // a finger as the main pointer means phone or tablet; everything else never even downloads touch.js
+  if (matchMedia("(pointer: coarse)").matches || params.has("touch")) touch = (await import("./touch.js")).mountTouch({ pause: () => pause(true), camera: () => { cam = (cam + 1) % 3; snapCam = true; }, mute: () => audio.toggle() });
   scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
   if (params.has("bot")) begin("play");
   window.__run = { get game() { return game; }, get state() { return state; }, renderer };   // for debugging and screenshots

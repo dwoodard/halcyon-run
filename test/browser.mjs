@@ -32,7 +32,7 @@ export async function launch() {
   const page = {
     send, errors, requested,
     async js(expression) { const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
-    async until(expression, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await page.js(`!!(${expression})`)) return; await sleep(25); } throw new Error(`timed out waiting for ${expression}`); },
+    async until(expression, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await page.js(`!!(${expression})`)) return; await sleep(25); } throw new Error(`timed out waiting for ${expression}. Page says: ${await page.js("document.getElementById('go')?.textContent + ' / ' + document.getElementById('sub')?.textContent")}. Errors: ${errors.join(' | ') || 'none'}. Requested: ${requested.join(' ')}`); },
     async open(query = "seed=7") { await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/?${query}` }); await page.until("window.__run && !document.getElementById('go').disabled", 20000); await sleep(300); },
     // record what the page feeds the rules, and clear the road so nothing interferes
     async emptyRoad() { await page.js("(()=>{const g=__run.game,step=g.step;g.spawn=()=>{};g.cars=[];g.cells=[];g.step=function(c,dt){window.__cmd=c;step.call(g,c,dt)}})()"); await page.until("window.__cmd"); },
