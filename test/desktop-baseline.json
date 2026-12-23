@@ -1,0 +1,395 @@
+{
+ "title": {
+  "viewport": "width=device-width, initial-scale=1",
+  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "tl": {
+   "display": "block",
+   "left": "28px",
+   "top": "22px"
+  },
+  "tr": {
+   "display": "block",
+   "right": "28px",
+   "top": "22px"
+  },
+  "br": {
+   "display": "block",
+   "right": "28px",
+   "bottom": "24px"
+  },
+  "bars": {
+   "display": "block",
+   "left": "28px",
+   "bottom": "28px",
+   "width": "340px"
+  },
+  "toast": {
+   "display": "block",
+   "top": "151.906px"
+  },
+  "chain": {
+   "display": "block",
+   "bottom": "82.2812px",
+   "width": "680px"
+  },
+  "meter": {
+   "display": "none",
+   "width": "190px",
+   "height": "12px"
+  },
+  "menu": {
+   "display": "flex",
+   "padding": "0px 0px 44.31px 76.8px"
+  },
+  "title": {
+   "display": "block",
+   "fontSize": "115.2px"
+  },
+  "sub": {
+   "display": "block",
+   "fontSize": "17px"
+  },
+  "go": {
+   "display": "block",
+   "fontSize": "19px",
+   "padding": "13px 30px"
+  },
+  "keys": {
+   "display": "grid",
+   "fontSize": "14px"
+  },
+  "score": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "speed": {
+   "display": "block",
+   "fontSize": "76px"
+  },
+  "names": {
+   "display": "block",
+   "fontSize": "21px"
+  },
+  "total": {
+   "display": "block",
+   "fontSize": "38px"
+  },
+  "sector": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "gate": {
+   "display": "block",
+   "fontSize": "14px"
+  },
+  "boostBar": {
+   "display": "block",
+   "height": "12px"
+  }
+ },
+ "help": "W / ↑ThrottleS / ↓BrakeA D / ← →LeanShiftBoostSpaceHold and let go to jumpIn the airA D spin · W S flip · Q no-hander · E supermanTap Q or EWheelie or stoppie: links tricks, balance with W SHop onto a railGrind: balance with A D, Space to jump offC · M · PCamera · mute · pause",
+ "play": {
+  "viewport": "width=device-width, initial-scale=1",
+  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "tl": {
+   "display": "block",
+   "left": "28px",
+   "top": "22px"
+  },
+  "tr": {
+   "display": "block",
+   "right": "28px",
+   "top": "22px"
+  },
+  "br": {
+   "display": "block",
+   "right": "28px",
+   "bottom": "24px"
+  },
+  "bars": {
+   "display": "block",
+   "left": "28px",
+   "bottom": "28px",
+   "width": "340px"
+  },
+  "toast": {
+   "display": "block",
+   "top": "151.906px"
+  },
+  "chain": {
+   "display": "block",
+   "bottom": "82.2812px",
+   "width": "680px"
+  },
+  "meter": {
+   "display": "none",
+   "width": "190px",
+   "height": "12px"
+  },
+  "menu": {
+   "display": "none",
+   "padding": "0px 0px 44.31px 76.8px"
+  },
+  "title": {
+   "display": "block",
+   "fontSize": "115.2px"
+  },
+  "sub": {
+   "display": "block",
+   "fontSize": "17px"
+  },
+  "go": {
+   "display": "inline-block",
+   "fontSize": "19px",
+   "padding": "13px 30px"
+  },
+  "keys": {
+   "display": "grid",
+   "fontSize": "14px"
+  },
+  "score": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "speed": {
+   "display": "block",
+   "fontSize": "76px"
+  },
+  "names": {
+   "display": "block",
+   "fontSize": "21px"
+  },
+  "total": {
+   "display": "block",
+   "fontSize": "38px"
+  },
+  "sector": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "gate": {
+   "display": "block",
+   "fontSize": "14px"
+  },
+  "boostBar": {
+   "display": "block",
+   "height": "12px"
+  }
+ },
+ "keys": {
+  "none": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "KeyW": {
+   "steer": 0,
+   "gas": true,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ArrowUp": {
+   "steer": 0,
+   "gas": true,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "KeyS": {
+   "steer": 0,
+   "gas": false,
+   "brake": true,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ArrowDown": {
+   "steer": 0,
+   "gas": false,
+   "brake": true,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "KeyA": {
+   "steer": -1,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ArrowLeft": {
+   "steer": -1,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "KeyD": {
+   "steer": 1,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ArrowRight": {
+   "steer": 1,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ShiftLeft": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": true,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "ShiftRight": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": true,
+   "jump": false,
+   "nohands": false,
+   "superman": false
+  },
+  "Space": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": true,
+   "nohands": false,
+   "superman": false
+  },
+  "KeyQ": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": true,
+   "superman": false
+  },
+  "KeyE": {
+   "steer": 0,
+   "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "nohands": false,
+   "superman": true
+  }
+ },
+ "pause": {
+  "viewport": "width=device-width, initial-scale=1",
+  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "tl": {
+   "display": "block",
+   "left": "28px",
+   "top": "22px"
+  },
+  "tr": {
+   "display": "block",
+   "right": "28px",
+   "top": "22px"
+  },
+  "br": {
+   "display": "block",
+   "right": "28px",
+   "bottom": "24px"
+  },
+  "bars": {
+   "display": "block",
+   "left": "28px",
+   "bottom": "28px",
+   "width": "340px"
+  },
+  "toast": {
+   "display": "block",
+   "top": "151.906px"
+  },
+  "chain": {
+   "display": "block",
+   "bottom": "82.2812px",
+   "width": "680px"
+  },
+  "meter": {
+   "display": "none",
+   "width": "190px",
+   "height": "12px"
+  },
+  "menu": {
+   "display": "flex",
+   "padding": "0px 0px 44.31px 76.8px"
+  },
+  "title": {
+   "display": "block",
+   "fontSize": "115.2px"
+  },
+  "sub": {
+   "display": "block",
+   "fontSize": "17px"
+  },
+  "go": {
+   "display": "block",
+   "fontSize": "19px",
+   "padding": "13px 30px"
+  },
+  "keys": {
+   "display": "grid",
+   "fontSize": "14px"
+  },
+  "score": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "speed": {
+   "display": "block",
+   "fontSize": "76px"
+  },
+  "names": {
+   "display": "block",
+   "fontSize": "21px"
+  },
+  "total": {
+   "display": "block",
+   "fontSize": "38px"
+  },
+  "sector": {
+   "display": "block",
+   "fontSize": "40px"
+  },
+  "gate": {
+   "display": "block",
+   "fontSize": "14px"
+  },
+  "boostBar": {
+   "display": "block",
+   "height": "12px"
+  }
+ }
+}
