@@ -1,0 +1,33 @@
+# Halcyon: Night Run
+
+An endless night ride through city traffic, with ramps, tricks and Tony Hawk style chains. It runs in the browser with three.js, and the models are made with [Sculta](https://github.com/wrong-nebula/sculta).
+
+![The city kit](kit.png)
+
+## Play
+
+Serve this folder over http, then open <http://localhost:8000>. three.js loads from a CDN, so you need to be online.
+
+```bash
+python3 -m http.server 8000
+```
+
+| Key | Action |
+|---|---|
+| W / S | Throttle, brake |
+| A / D | Lean |
+| Shift | Boost |
+| Space | Hold and let go to jump |
+| In the air | A D spin, W S flip, Q no-hander, E superman |
+| Q / E | Tap for a wheelie or stoppie, balance with W S |
+| Rail grind | Jump near the guard rail, balance with A D, Space to jump off |
+| C, M, P | Camera, mute, pause |
+
+Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
+
+## Files
+
+- `sim.js`: the rules and all tuning numbers, with no rendering. Test with `node --test sim.test.mjs`.
+- `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.
+- `kit.sp`: the city, traffic and ramp models. `./build.sh` rebuilds `kit.glb` and needs the `sculta` command.
+- `models/halcyon/`: the bike, the rider and the rider rig.

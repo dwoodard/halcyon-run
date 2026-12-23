@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halcyon: Night Run</title>
+<style>
+  :root { --neon: #21d4ff; --red: #ff4a2e; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070a12; color: #eef2fa; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  body.play::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(#05070dcc, transparent 22%, transparent 76%, #05070daa); }
+  .hud { position: fixed; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 8px #000a; transition: opacity .3s; }
+  body:not(.play) .hud { opacity: 0; }
+  #tl { left: 28px; top: 22px; } #tr { right: 28px; top: 22px; text-align: right; } #br { right: 28px; bottom: 24px; text-align: right; }
+  .big { font-size: 40px; font-weight: 800; font-style: italic; line-height: 1; } .small { font-size: 14px; color: #b4bfd4; margin-top: 6px; }
+  #speed { font-size: 76px; }
+  #bars { left: 28px; bottom: 28px; width: min(340px, 45vw); }
+  .bar { height: 12px; background: #ffffff1f; border-radius: 3px; overflow: hidden; margin-top: 5px; } .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: var(--neon); }
+  .lab { font-size: 13px; color: #b4bfd4; display: flex; justify-content: space-between; }
+  #toast { left: 0; right: 0; top: 24%; text-align: center; font-size: 34px; font-weight: 800; font-style: italic; opacity: 0; } body.play #toast.on { opacity: 1; transition: none; }
+  #chain { left: 50%; bottom: 13%; transform: translateX(-50%); width: min(680px, 60vw); text-align: center; font-weight: 800; font-style: italic; }
+  #names { font-size: 21px; line-height: 1.25; } #total { font-size: 38px; color: var(--neon); line-height: 1.15; } #window { height: 4px; width: 220px; margin: 6px auto 0; background: #fff; transform-origin: center; }
+  #chain.banked #total { color: #6dffc4; font-size: 46px; } #chain.lost { color: #ff8a78; } #chain.lost #total { color: #ff8a78; text-decoration: line-through; }
+  #meter { position: fixed; left: 50%; top: 50%; width: 190px; height: 12px; margin: -6px -95px; border-radius: 6px; background: linear-gradient(90deg, #ff4a2e, #ffd24a 22%, #6dffc4 42%, #6dffc4 58%, #ffd24a 78%, #ff4a2e); box-shadow: 0 0 0 2px #05070dcc; }
+  #meter i { position: absolute; left: 50%; top: -7px; width: 6px; height: 26px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #05070d; }
+  #meter.up { transform: translateX(-190px) rotate(-90deg); }
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(transparent 35%, #ff2a10cc); }
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 18px; padding: 0 0 7vh 6vw; background: linear-gradient(90deg, #05070ddd, #05070d55 45%, transparent 70%); }
+  body.play #menu { display: none; }
+  h1 { margin: 0; font-size: clamp(48px, 9vw, 116px); line-height: .88; font-weight: 900; font-style: italic; letter-spacing: -.035em; } h1 span { display: block; color: var(--red); }
+  #sub { margin: 0; max-width: 46ch; font-size: 17px; line-height: 1.5; color: #d5dcea; white-space: pre-line; }
+  #go { font: inherit; font-size: 19px; font-weight: 700; padding: 13px 30px; border: 0; border-radius: 6px; background: var(--red); color: #140402; cursor: pointer; } #go:hover { background: #ff6a50; } #go:focus-visible { outline: 3px solid #fff; outline-offset: 3px; } #go:disabled { opacity: .5; cursor: default; }
+  #keys { display: grid; grid-template-columns: auto auto; gap: 6px 16px; font-size: 14px; color: #b4bfd4; margin: 0; } #keys dt { color: #fff; font-weight: 600; } #keys dd { margin: 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="flash"></div>
+<div class="hud" id="tl"><div class="big" id="score">0</div><div class="small" id="best"></div></div>
+<div class="hud" id="tr"><div class="big" id="sector">Sector 1</div><div class="small" id="gate"></div></div>
+<div class="hud" id="bars"><div class="lab"><span>Boost</span></div><div class="bar" id="boostBar"><i></i></div></div>
+<div class="hud" id="br"><div class="big" id="speed">0</div><div class="small">km/h</div></div>
+<div class="hud" id="toast" role="status"></div>
+<div class="hud" id="meter" hidden><i></i></div>
+<div class="hud" id="chain"><div id="names"></div><div id="total"></div><div id="window"></div></div>
+<main id="menu">
+  <h1 id="title">Halcyon<span>Night Run</span></h1>
+  <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
+  <button id="go" disabled>Loading</button>
+  <dl id="keys"><dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>A D spin · W S flip · Q no-hander · E superman</dd><dt>Tap Q or E</dt><dd>Wheelie or stoppie: links tricks, balance with W S</dd><dt>Hop onto a rail</dt><dd>Grind: balance with A D, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Game, pilot, SECTOR, CHAIN_TIME } from "./sim.js";
+import { loadBike } from "./bike.js";
+import { loadWorld } from "./world.js";
+import { createAudio } from "./audio.js";
+
+const $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+let ratio = Math.min(devicePixelRatio, 1.75);
+renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 1200);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.22;
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.45, 0.85)); composer.addPass(new OutputPass());
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+
+// ---- state: "title" runs the autopilot demo behind the menu, "play" is the player's endless ride
+const audio = createAudio(), held = new Set();
+let bike, world, game, state = "title", paused = false, best = 0, cam = 0, crashSide = 1;
+try { best = +localStorage.getItem("halcyon-run-best-chains") || 0; } catch {}
+const newSeed = () => +params.get("seed") || (Math.random() * 1e9) | 0;
+function begin(next) { game = new Game(newSeed()); state = next; paused = false; acc = 0; world.reset(game); snapCam = true; document.body.classList.toggle("play", next === "play"); }
+function play() { if ($("go").disabled) return; audio.start(); if (paused) return pause(false); begin("play"); toast("Go"); }
+function menu(title, accent, sub, button) { $("title").replaceChildren(title, Object.assign(document.createElement("span"), { textContent: accent })); $("sub").textContent = sub; $("go").textContent = button; document.body.classList.remove("play"); $("go").focus(); }
+function pause(on) { if (state !== "play") return; paused = on; held.clear(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
+// the ride never ends, so the best score is saved on pause, crash and leaving the page
+function saveBest() { if (state !== "play" || params.has("bot") || game.score <= best) return; best = Math.round(game.score); try { localStorage.setItem("halcyon-run-best-chains", best); } catch {} }
+const stats = () => `${(game.s / 1000).toFixed(1)} km, sector ${game.sector}
+${game.nearMisses} near misses, best chain ${game.bestChain.toLocaleString()}
+Top speed ${Math.round(game.topSpeed * 3.6)} km/h`;
+addEventListener("pagehide", saveBest);
+$("go").onclick = () => { $("go").blur(); play(); };
+
+const KEY = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyQ: "nohands", KeyE: "superman" };
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); }
+  if (e.repeat) return;
+  if (e.code === "Enter" && document.activeElement !== $("go") && (state !== "play" || paused)) play();
+  if (e.code === "KeyC") { cam = (cam + 1) % 3; snapCam = true; }
+  if (e.code === "KeyM") toast(audio.toggle() ? "Muted" : "Sound on");
+  if (e.code === "KeyP" || e.code === "Escape") pause(!paused);
+});
+addEventListener("keyup", (e) => held.delete(e.code)); addEventListener("blur", () => held.clear());   // focus can flicker (overlays, extensions), so only a hidden tab pauses
+ document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
+function input() { const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, nohands: !!k.nohands, superman: !!k.superman }; }
+
+// ---- HUD
+let trickT = 0, toastT = 0, flash = 0, shake = 0;
+function toast(text) { $("toast").textContent = text; $("toast").classList.add("on"); toastT = 0.9; }
+function result(cls, text, total) { $("chain").className = `hud ${cls}`; $("names").textContent = text; $("total").textContent = total; $("window").style.transform = "scaleX(0)"; trickT = 1.8; }
+function hudChain(dt) {
+  const c = game.chain, air = game.air ? game.tricks() : []; trickT -= dt;
+  if (c || air.length) {   // the open chain, with the tricks of the current jump shown before they are landed
+    const names = [...(c ? c.names : []), ...air.map((a) => a[0])], shown = names.slice(-5), pts = (c ? c.pts : 0) + air.reduce((n, a) => n + a[1], 0), mult = Math.max(1, (c ? c.mult : 0) + air.length);
+    $("chain").className = "hud"; $("names").textContent = (names.length > 5 ? "… + " : "") + shown.join(" + "); $("total").textContent = `${Math.round(pts).toLocaleString()} × ${mult}`; trickT = 0;
+    $("window").style.transform = `scaleX(${c && !game.air && !game.manual && !game.grind ? clamp(c.t / CHAIN_TIME, 0, 1) : 1})`;
+  } else if (trickT <= 0) result("", "", "");
+  const m = $("meter"); m.hidden = !(game.manual || game.grind); m.classList.toggle("up", !!game.manual); m.firstChild.style.left = `${50 + clamp(game.bal, -1, 1) * 48}%`;
+}
+function hud(dt) {
+  hudChain(dt); if ((toastT -= dt) < 0) $("toast").classList.remove("on");
+  flash = Math.max(0, flash - dt * 1.6); $("flash").style.opacity = flash;
+  $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
+  $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
+  $("speed").textContent = Math.round(game.v * 3.6); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
+  document.documentElement.style.setProperty("--neon", `#${world.neon.getHexString()}`);
+}
+
+// ---- frame loop: fixed 120 Hz rules, rendered once per frame
+const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
+let acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
+function events() {
+  for (const e of game.drain()) {
+    if (state !== "title") audio.play(e);
+    const p = bike.vehicle.position;
+    if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
+    if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
+    if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
+    if (e.type === "near") toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
+    if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
+    if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
+    if (e.type === "touch") shake = Math.max(shake, 0.12);
+    if (e.type === "bounce") toast(`Roof bounce +${e.points}`);
+    if (e.type === "sector") toast(`Sector ${e.sector}`);
+  }
+}
+function placeCamera(dt, p) {
+  camD += (game.d - camD) * (snapCam ? 1 : Math.min(1, dt * 7));
+  const rush = clamp(game.v / 72, 0, 1.3), T = game.track; let fov = 52 + rush * 20 + (game.boosting ? 9 : 0), roll = game.lean * 0.16;
+  if (state !== "play" && !params.has("chase")) {   // title: slow orbit ahead of the bike
+    const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
+  } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
+  else {
+    const back = (cam === 1 ? 3.3 : 5.2) + rush * 0.5, up = cam === 1 ? 1.25 : 2.1, a = T.at(game.s - back, camD * 0.94), b = T.at(game.s + 9, camD * 0.8 + game.d * 0.1);
+    camPos.set(a.x, a.y + up + game.z * 0.6, a.z); camLook.set(b.x, b.y + 0.9 + game.z * 0.75, b.z);   // rises with the bike but keeps the landing in view
+  }
+  shake = Math.max(0, shake - dt * 1.4); const j = (state === "play" ? 0.012 * rush * rush + (game.boosting ? 0.012 : 0) : 0) + shake * 0.22;
+  camPos.x += Math.sin(time * 61) * j; camPos.y += Math.sin(time * 47) * j; camPos.z += Math.sin(time * 53) * j;
+  camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook); camera.rotateZ(-roll);
+  camera.fov += (fov - camera.fov) * (snapCam ? 1 : Math.min(1, dt * 5)); camera.updateProjectionMatrix(); snapCam = false;
+}
+function frame() {
+  const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+  // drop resolution on machines that cannot hold about 45 fps
+  if (raw < 0.2) { slow += raw; if (++frames === 90) { if (slow / 90 > 0.022 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); } slow = frames = 0; } }
+  if (!paused) {
+    time += dt; const cmd = state === "play" && !params.has("bot") ? input() : pilot(game);
+    for (acc += dt; acc >= STEP; acc -= STEP) game.step(cmd, STEP);
+    if (game.grind) world.burst(bike.vehicle.localToWorld(tmp.set(-0.6, 0.05, 0)), 2, 0xffd080, fwd.clone().multiplyScalar(game.v * 0.75), 4);
+    const p = game.track.at(game.s, game.d), crash = game.crashT > 0 ? Math.min(1, (1.5 - game.crashT) * 5) : 0;
+    bike.vehicle.position.set(p.x, p.y + game.z, p.z); bike.vehicle.rotation.set(0, p.h - Math.atan2(game.vd, Math.max(game.v, 8)) * 0.8, Math.atan(p.slope));
+    bike.vehicle.visible = game.safeT <= 0 || game.time < 2.1 || Math.floor(time * 12) % 2 === 0;   // blink while protected after a crash
+    fwd.set(Math.cos(p.h), 0, -Math.sin(p.h));
+    bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
+    bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
+    if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
+    placeCamera(dt, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld); events(); hud(dt);
+    audio.update(game.v, cmd.gas, game.boosting, state !== "play");
+  } else audio.update(0, false, false, true);
+  composer.render();
+}
+
+try {
+  [bike, world] = await Promise.all([loadBike({ scene, camera, renderer }), loadWorld(scene)]);
+  scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
+  if (params.has("bot")) begin("play");
+  window.__run = { get game() { return game; }, get state() { return state; }, renderer };   // for debugging and screenshots
+  renderer.setAnimationLoop(frame);
+} catch (e) { console.error(e); $("sub").textContent = `Could not load the game: ${e.message}. Serve this folder over http and open it in the browser.`; $("go").textContent = "Unavailable"; }
+</script>
+</body>
+</html>
