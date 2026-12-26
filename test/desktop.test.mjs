@@ -31,6 +31,9 @@ test("every key does what it did, and nothing is pressed by itself", { skip }, a
   for (const code of KEYS) { await page.key("keyDown", code); await page.js(FRAMES); seen[code] = await page.js("__cmd"); await page.key("keyUp", code); await page.js(FRAMES); }
   same("keys", seen); assert.equal(seen.none.gas, false, "desktop has no automatic throttle");
 });
+test("speed is shown in mph", { skip }, async () => {
+  await page.js("(()=>{const g=__run.game,step=g.step;g.__step=step;g.step=function(c,dt){step.call(g,c,dt);g.v=50}})()"); await page.js(FRAMES); assert.equal(await page.js("document.getElementById('br').textContent"), "112mph"); await page.js("__run.game.step=__run.game.__step;0");   // 50 m/s
+});
 test("P pauses and Enter resumes", { skip }, async () => {
   await page.key("keyDown", "KeyP"); await page.key("keyUp", "KeyP"); await sleep(400); same("pause", await page.js(LAYOUT));
   await page.key("keyDown", "Enter"); await page.key("keyUp", "Enter"); await page.until("document.body.classList.contains('play')");

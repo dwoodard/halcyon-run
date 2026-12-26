@@ -53,7 +53,7 @@
 <div class="hud" id="tl"><div class="big" id="score">0</div><div class="small" id="best"></div></div>
 <div class="hud" id="tr"><div class="big" id="sector">Sector 1</div><div class="small" id="gate"></div></div>
 <div class="hud" id="bars"><div class="lab" id="invLab"><span>Invincible</span><span id="pips"><i></i><i></i><i></i></span><span id="invText"></span></div><div class="bar" id="invBar"><i></i></div><div class="lab"><span>Boost</span></div><div class="bar" id="boostBar"><i></i></div></div>
-<div class="hud" id="br"><div class="big" id="speed">0</div><div class="small">km/h</div></div>
+<div class="hud" id="br"><div class="big" id="speed">0</div><div class="small">mph</div></div>
 <div class="hud" id="toast" role="status"></div>
 <div class="hud" id="meter" hidden><i></i></div>
 <div class="hud" id="chain"><div id="names"></div><div id="total"></div><div id="window"></div></div>
@@ -98,9 +98,10 @@ function menu(title, accent, sub, button) { $("title").replaceChildren(title, Ob
 function pause(on) { if (state !== "play") return; paused = on; held.clear(); touch?.release(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
 // the ride never ends, so the best score is saved on pause, crash and leaving the page
 function saveBest() { if (state !== "play" || params.has("bot") || game.score <= best) return; best = Math.round(game.score); try { localStorage.setItem("halcyon-run-best-chains", best); } catch {} }
+const MPH = 2.23694;   // from metres per second, which the rules use
 const stats = () => `${(game.s / 1000).toFixed(1)} km, sector ${game.sector}
 ${game.gapsShot} gaps shot, ${game.nearMisses} near misses, best chain ${game.bestChain.toLocaleString()}
-Top speed ${Math.round(game.topSpeed * 3.6)} km/h`;
+Top speed ${Math.round(game.topSpeed * MPH)} mph`;
 addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
 
@@ -138,7 +139,7 @@ function hud(dt) {
   flash = Math.max(0, flash - dt * 1.6); $("flash").style.opacity = flash;
   $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
   $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
-  $("speed").textContent = Math.round(game.v * 3.6); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
+  $("speed").textContent = Math.round(game.v * MPH); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
   const dying = game.invOn && game.invLevel < INV_LEVELS && !(game.boosting && game.accel >= 0), cls = game.invOn ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls}`; $("aura").className = cls;
   $("invBar").firstChild.style.transform = `scaleX(${game.inv})`;
   const left = `${(game.inv * INV_TIME).toFixed(1)} s`, last = game.invLevel === INV_LEVELS;   // phones have no room for the words
