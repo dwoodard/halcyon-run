@@ -43,12 +43,12 @@ export function mountHalo() {
   const v = new THREE.Vector3(), still = matchMedia("(prefers-reduced-motion: reduce)");
   const project = (x, y, z, camera) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; };
 
-  function lockOn(game, camera) {   // brackets around the two cars of the nearest gap
+  function lockOn(game, camera, zoom) {   // brackets around the two cars of the nearest gap
     const g = game.weave ? null : game.shots[0], s = g && Math.min(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl), dist = g ? s - game.s : 0; let show = 0;
     if (g && dist > 4) {
       const l = game.track.at(s, g.a.d - KINDS[g.a.kind].hw), r = game.track.at(s, g.b.d + KINDS[g.b.kind].hw), [x0, y0, a] = project(l.x, l.y, l.z, camera), [x1, y1, b] = project(r.x, r.y + 2.2, r.z, camera);
       if (a && b) {
-        const w = Math.max(48, x1 - x0 + 20), h = Math.max(30, y0 - y1 + 12); show = clamp((dist - 4) / 12, 0, 1);   // gone before the cars fill the view
+        const w = Math.max(48, x1 - x0 + 20), h = Math.max(30, y0 - y1 + 12); show = clamp((dist - 4) / 12, 0, 1) * (1 - zoom);   // gone before the cars fill the view
         lock.style.transform = `translate(${(x0 + x1 - w) / 2}px, ${(y0 + y1 - h) / 2}px)`; lock.style.width = `${w}px`; lock.style.height = `${h}px`;
         lock.classList.toggle("race", g.race); lock.firstChild.textContent = `${g.race ? "Boost  " : ""}${Math.round(dist)} m`;
       }
@@ -66,7 +66,7 @@ export function mountHalo() {
       ring.setAttribute("transform", `scale(${(r / 100).toFixed(4)})`);
       for (const e of boost) e.style.strokeDasharray = `${game.boost / 100} 2`; for (const e of inv) e.style.strokeDasharray = `${game.inv} 2`;
       root.setProperty("--zoom", zoom.toFixed(3));   // the close-up is about the cars, so the gauges step back
-      lockOn(game, camera);
+      lockOn(game, camera, zoom);
     },
     shot(e) {
       const cm = (m) => `${Math.max(0, Math.round(m * 100))} cm`, sides = clear.querySelectorAll("i span"); sides[0].textContent = cm(e.left); sides[1].textContent = cm(e.right); clear.lastChild.textContent = `+${e.points}`;
