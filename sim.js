@@ -58,7 +58,7 @@ export class Game {
       time: 0, s: 0, d: laneD(1), v: 24, vd: 0, lean: 0, accel: 0, steer: 0,
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
-      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, wantBurst: false, wasBurst: false, smashed: 0, wrecked: new Map(),
+      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, coast: false, wantBurst: false, wasBurst: false, smashed: 0, wrecked: new Map(),
       shots: [], squeeze: null, slowId: null, threading: null, filling: false, danger: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
@@ -132,13 +132,16 @@ export class Game {
   balance(input, dt) {
     const kind = this.manual || "Rail grind", keys = { up: this.grind ? input.steer > 0 : input.gas, down: this.grind ? input.steer < 0 : input.brake };
     for (const k in keys) { if (!keys[k]) this.armed[k] = true; keys[k] &&= !!this.armed[k]; }
+    const safe = this.manual === "Wheelie" ? -1 : 1, out = !this.grind && (safe < 0 ? keys.down : keys.up);   // coming out is meant to be easy: the key that sets the wheel down pulls hard, needs only a little past level, and always saves a tip
     this.balT += dt; if (this.chain) this.chain.strain += dt;
     const hard = Math.min(1.6, (this.chain ? this.chain.strain : this.balT) * 0.07), wobble = Math.sin(this.time * 2.3 + this.phase) + 0.6 * Math.sin(this.time * 5.1 + this.phase * 2);
-    this.bal += (this.bal * (0.9 + hard) + wobble * (0.3 + 0.25 * hard) + ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)) * (2.4 + hard)) * dt;
+    this.bal += (this.bal * (0.9 + hard) + wobble * (0.3 + 0.25 * hard) + ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)) * (2.4 + hard) * (out ? 1.8 : 1)) * dt;
     this.boost = Math.min(100, this.boost + (this.grind ? 10 : 6) * dt);
     // a manual joins the chain once it has been held for a moment, so tapping the key is not a trick
     this.held += dt; if (!this.counted && this.held > 0.5) { this.trick(kind, 100); this.counted = true; }
     if (this.counted && this.chain) { const pts = (this.grind ? 220 : 120) * dt; this.chain.pts += pts; this.earnInv(pts); }
+    if (out && this.bal * safe > 0.3) { this.endBalance(); this.coast = safe < 0; return; }
+    if (out) this.bal = clamp(this.bal, -0.98, 0.98);
     if (Math.abs(this.bal) >= 1) {
       const bad = this.grind || (this.manual === "Wheelie" ? 1 : -1);   // over the back, over the bars, off the outside of the rail
       if (Math.sign(this.bal) === bad && !this.invOn) this.crash({ v: this.v }, true);
@@ -198,6 +201,7 @@ export class Game {
     const n = Math.max(1, Math.ceil(this.v * dt / 2)); for (let i = 0; i < n; i++) this.tick(input, dt / n);
   }
   tick(input, dt) {
+    if (!input.brake) this.coast = false; else if (this.coast) input = { ...input, brake: false };   // the press that set a wheelie down is not also the brake
     this.time += dt; this.askBurst(!!input.burst && !this.wasBurst); this.wasBurst = !!input.burst;
     const down = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake, rollL: input.roll < 0, rollR: input.roll > 0 };
     for (const k in down) this.holds[k] = down[k] ? (this.holds[k] || 0) + dt : 0;

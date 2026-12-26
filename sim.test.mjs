@@ -141,6 +141,13 @@ test("a quick down-up is a wheelie, a quick up-down a stoppie, and slow or repea
 test("leaning the other way sets a wheelie or stoppie down without a crash", () => {
   for (const [key, away] of [["wheelie", "brake"], ["stoppie", "gas"]]) { const g = empty(); g.v = 50; run(g, { [key]: true }, 0.05); run(g, {}, 0.1); run(g, { [away]: true }, 2, (x) => { if (!x.manual) x.v = 50; }); assert.equal(g.manual, null); assert.equal(g.crashes, 0); }
 });
+test("coming out of a wheelie or stoppie is quick, saves a late tip, keeps the chain and does not brake", () => {
+  for (const [kind, key, bad] of [["Wheelie", "brake", 1], ["Stoppie", "gas", -1]]) for (const from of [0, 0.5, 0.97]) {
+    const g = empty(); g.v = 50; g.trick("360", 200); g.chain.strain = 8; g.startBalance(kind); g.armed = { up: true, down: true }; g.bal = from * bad; let t = 0; while (g.manual && t < 3) { g.step({ [key]: true }, DT); t += DT; }
+    assert.equal(g.crashes, 0); assert.equal(g.manual, null); assert.ok(t < 0.45, `${kind} from ${from}: ${t.toFixed(2)} s`); assert.ok(g.chain.t > 2.3); const v = g.v; run(g, { [key]: true }, 0.4); assert.ok(g.v > v - 3, `slowed from ${v} to ${g.v}`);
+  }
+  const g = empty(); g.v = 50; g.startBalance("Wheelie"); g.armed = { up: true, down: true }; run(g, { brake: true }, 0.6); run(g, {}, 0.05); const v = g.v; run(g, { brake: true }, 0.4); assert.ok(g.v < v - 8, "a new press brakes");
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
