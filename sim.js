@@ -373,19 +373,27 @@ export class Game {
   trackDanger(input) {
     const was = this.danger; this.danger = null;
     if (this.crashT > 0 || this.invOn || this.safeT > 0 || this.air || this.grind || this.ramp || this.threading) return;
-    const step = 0.05, line = this.heading(clamp(input.steer || 0, -1, 1), step), at = (t) => line[Math.min(line.length - 1, Math.round(t / step))], side = (c, t) => c.to === c.lane ? c.d : near(c.d, laneD(c.to), 2.4 * t);
+    const step = 0.05, steer = clamp(input.steer || 0, -1, 1), side = (c, t) => c.to === c.lane ? c.d : near(c.d, laneD(c.to), 2.4 * t);
     const cars = this.cars.filter((c) => !c.gone && c.s > this.s - 8 && c.s < this.s + 140).map((c) => { const close = Math.max(0.1, this.v - c.v), reach = KINDS[c.kind].hl + BIKE.hl; return { c, w: KINDS[c.kind].hw + BIKE.hw, from: (c.s - this.s - reach) / close, to: (c.s - this.s + reach) / close }; });
-    let hit = null;
-    for (const o of cars) {
-      if (o.c.kind === "ramp" || o.from < 0 || o.from > DANGER.warn || (hit && hit.from < o.from)) continue;
-      for (let t = o.from; t <= Math.min(o.to, o.from + 0.4); t += step) if (Math.abs(side(o.c, t) - at(t)) < o.w) { hit = o; break; }
-    }
+    const scan = (line, only) => {
+     let hit = null; const at = (t) => { const x = Math.min(line.length - 1.001, t / step), i = Math.floor(x); return line[i] + (line[i + 1] - line[i]) * (x - i); };
+     for (const o of cars) {
+      if (only && o.c !== only) continue; const w = o.w + (was?.car === o.c ? 0.2 : 0);   // a car already warned about has to be cleared by more, so a close pass does not flicker
+      if (o.c.kind === "ramp" || o.to < 0 || o.from > DANGER.warn) continue;   // a car alongside counts too: the bike can drift into its side
+      for (let t = Math.max(0, o.from); t <= Math.min(o.to, DANGER.warn); t += step) if (Math.abs(side(o.c, t) - at(t)) < w) { if (!hit || t < hit.time) { hit = o; o.time = t; } break; }
+     }
+     return hit;
+    };
+    const hit = scan(this.heading(steer, step)) || (steer && was ? scan(this.heading(0, step), was.car) : null);   // once warned, the way out stays until letting go of the key would be safe
     if (!hit) { if (was?.hot && this.time - was.since > 0.1) this.emit("clear"); return; }
-    const same = was?.car === hit.c; this.danger = { car: hit.c, time: hit.from, hot: hit.from < DANGER.now || (same && was.hot), d: side(hit.c, hit.from), out: this.wayOut(cars, hit, side, same ? was.out : null), since: same ? was.since : this.time };
+    const same = was?.car === hit.c; this.danger = { car: hit.c, time: hit.time, hot: hit.time < DANGER.now || (same && was.hot), d: side(hit.c, hit.time), out: this.wayOut(cars, hit, side, same ? was.out : null), since: same ? was.since : this.time };
   }
   heading(steer, step) {   // the bike's place across the road over the next 2 s
-    const k = this.track.curve(this.s), grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = 0.28 * Math.min(this.v, V_BOOST) ** 2 * k, g = steer ? null : this.pullGap(), out = [this.d]; let d = this.d, vd = this.vd;
-    for (let t = step; t <= 2; t += step) { const want = steer * grip - push + (g ? (g.d - d) * this.pullRate(g) + push : 0); vd += (want - vd) * Math.min(1, 7 * step); d = clamp(d + vd * step, -HALF_ROAD, HALF_ROAD); out.push(d); }
+    const grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), g = steer ? null : this.pullGap(), ramp = steer || g ? null : this.pullRamp(), out = [this.d]; let d = this.d, vd = this.vd, st = this.steer;
+    for (let t = step; t <= 2; t += step) {
+      const push = 0.28 * Math.min(this.v, V_BOOST) ** 2 * this.track.curve(this.s + this.v * t), pull = g ? (g.d - d) * this.pullRate(g) + push : ramp ? (ramp.d - d) * 3 + push : 0;   // the bend changes on the way
+      st = near(st, t < 0.3 ? steer : 0, 6 * step); const want = st * grip - push + pull;   // a key is taken to be held a little longer, not forever
+      vd += (want - vd) * Math.min(1, 7 * step); d = clamp(d + vd * step, -HALF_ROAD, HALF_ROAD); out.push(d); }
     return out;
   }
   wayOut(cars, hit, side, last) {   // the nearest place across the road that stays clear past this car; a gap beside it comes first
@@ -394,7 +402,7 @@ export class Game {
     for (let d = -7.2; d <= 7.21; d += 0.6) {
       const t = reach(d), late = Math.max(0, t - hit.from);
       const blocked = cars.some((o) => { if (o.to < 0 || o.from > hit.to + 0.6) return false; const c = side(o.c, Math.max(0, o.from)); return Math.abs(c - d) < o.w + 0.25 || (o !== hit && o.from < t && (c - this.d) * (c - d) < 0); });
-      const price = Math.abs(d - this.d) + late * 20 - (last !== null && Math.abs(last - d) < 0.7 ? 1.2 : 0) - ((d - this.d) * this.vd > 1 ? 0.8 : 0); if (!blocked && price < cost) { cost = price; best = d; }
+      const room = Math.abs(side(hit.c, hit.time) - d) - hit.w, price = Math.abs(d - this.d) + late * 20 + Math.max(0, 0.9 - room) * 4 - (last !== null && Math.abs(last - d) < 0.7 ? 1.2 : 0) - ((d - this.d) * this.vd > 1 ? 0.8 : 0); if (!blocked && price < cost) { cost = price; best = d; }
     }
     return best;
   }
@@ -408,8 +416,10 @@ export class Game {
   }
   rampPull(push) {   // gentle magnet toward a ramp truck the rider is already lined up with; it also cancels the push of the bend
     if (this.steer) return 0;
-    const c = this.cars.find((c) => c.kind === "ramp" && (c.id === this.ramp || (c.s > this.s && c.s - this.s < 45)) && Math.abs(c.d - this.d) < 1.9 && this.v - c.v > 6);
-    return c ? (c.d - this.d) * 3 + push : 0;
+    const c = this.pullRamp(); return c ? (c.d - this.d) * 3 + push : 0;
+  }
+  pullRamp() {
+    return this.cars.find((c) => c.kind === "ramp" && (c.id === this.ramp || (c.s > this.s && c.s - this.s < 45)) && Math.abs(c.d - this.d) < 1.9 && this.v - c.v > 6);
   }
   // returns true while this ramp truck is something to ride rather than something to hit
   rideRamp(c, across) {

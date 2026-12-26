@@ -103,6 +103,20 @@ test("aim is full only on a line that clears both cars, and drifting off counts 
   const at = (d, vd = 0) => { const g = empty(); g.v = 60; g.d = d; g.cars = pair({ s: 90 }, { s: 98 }); g.step({ gas: true, steer: 0.001 }, DT); g.d = d; g.vd = vd; return g.aim(g.shots[0]); };
   assert.equal(at(0), 1); assert.equal(at(0.4), 1); assert.ok(at(0.4, 5) < 1); assert.ok(at(0.8) < 1 && at(0.8) > at(1.5) && at(1.5) > at(2.5)); assert.equal(at(5), 0);
 });
+test("a car in the way is warned about in time, orange then red, with a way out that works", () => {
+  const g = empty(); g.v = 60; g.d = laneD(1); g.cars = [car({ s: 90 })]; let first = null, colors = "", held = 0;
+  run(g, (x) => { const w = x.danger; if (w) { first ??= w.time; if (!colors.endsWith(w.hot ? "R" : "O")) colors += w.hot ? "R" : "O"; } return { gas: true }; }, 3); assert.equal(g.crashes, 1); assert.ok(first > 1.2, `first ${first}`); assert.equal(colors, "OR");
+  const h = empty(); h.v = 60; h.d = laneD(1); h.cars = [car({ s: 90 })]; run(h, (x) => { const w = x.danger; held = w && x.time - w.since > 0.3 ? Math.sign(w.out - w.d) : 0; return { gas: true, steer: held }; }, 3); assert.equal(h.crashes, 0);
+});
+test("the warning stays quiet on a clean line: a free lane, a gap, a ramp truck, invincible", () => {
+  const quiet = (setup, input = { gas: true }) => { const g = empty(); g.v = 60; setup(g); run(g, input, 2.2, (x) => assert.equal(x.danger, null, `t ${x.time}`)); };
+  quiet((g) => { g.d = laneD(0); g.cars = [car({ s: 90 })]; }); quiet((g) => { g.d = 0; g.cars = pair({ s: 60 }, { s: 64 }); }); quiet((g) => { g.d = laneD(1); g.cars = [car({ kind: "ramp", s: 60 })]; });
+  quiet((g) => { g.d = laneD(1); g.invOn = true; g.invLevel = 1; g.inv = 1; g.boost = 100; g.cars = [car({ s: 90 })]; }, { gas: true, boost: true });
+});
+test("the way out leads into the gap beside the car when there is one, and never into another car", () => {
+  const g = empty(); g.v = 60; g.d = laneD(1); g.cars = pair({ s: 80 }, { s: 85 }); let out; run(g, { gas: true }, 1, (x) => { if (x.danger && x.shots.length) out ??= x.danger.out; }); assert.ok(Math.abs(out) < 0.3, `gap ${out}`);
+  const h = empty(); h.v = 60; h.d = laneD(1); h.cars = [car({ s: 80 }), car({ id: 2, lane: 2, to: 2, d: laneD(2), s: 74, v: 25, kind: "van" })]; h.findShots = () => []; let way; run(h, { gas: true }, 1, (x) => { if (x.danger) way ??= x.danger.out; }); assert.ok(way < laneD(1) - 1, `way ${way}`);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
