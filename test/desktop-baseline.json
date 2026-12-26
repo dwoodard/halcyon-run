@@ -1,7 +1,7 @@
 {
  "title": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -14,23 +14,23 @@
   },
   "br": {
    "display": "block",
-   "right": "28px",
-   "bottom": "24px"
+   "right": "342px",
+   "bottom": "26px"
   },
   "bars": {
    "display": "block",
-   "left": "28px",
-   "bottom": "28px",
-   "width": "340px"
+   "left": "0px",
+   "bottom": "633px",
+   "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "151.906px"
+   "top": "82.2812px"
   },
   "chain": {
-   "display": "block",
-   "bottom": "82.2812px",
-   "width": "680px"
+   "display": "flex",
+   "bottom": "30px",
+   "width": "460px"
   },
   "meter": {
    "display": "none",
@@ -60,7 +60,7 @@
   },
   "score": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "speed": {
    "display": "block",
@@ -68,29 +68,29 @@
   },
   "names": {
    "display": "block",
-   "fontSize": "21px"
+   "fontSize": "15px"
   },
   "total": {
    "display": "block",
-   "fontSize": "38px"
+   "fontSize": "48px"
   },
   "sector": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "gate": {
    "display": "block",
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "block",
+   "display": "none",
    "height": "12px"
   }
  },
  "help": "↑ ↓Throttle, brake← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offGlowing lineA gap between two cars: ride through it. Gold means boost to make itC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -103,23 +103,23 @@
   },
   "br": {
    "display": "block",
-   "right": "28px",
-   "bottom": "24px"
+   "right": "342px",
+   "bottom": "26px"
   },
   "bars": {
    "display": "block",
-   "left": "28px",
-   "bottom": "28px",
-   "width": "340px"
+   "left": "0px",
+   "bottom": "633px",
+   "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "151.906px"
+   "top": "82.2812px"
   },
   "chain": {
-   "display": "block",
-   "bottom": "82.2812px",
-   "width": "680px"
+   "display": "flex",
+   "bottom": "30px",
+   "width": "460px"
   },
   "meter": {
    "display": "none",
@@ -149,7 +149,7 @@
   },
   "score": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "speed": {
    "display": "block",
@@ -157,22 +157,22 @@
   },
   "names": {
    "display": "block",
-   "fontSize": "21px"
+   "fontSize": "15px"
   },
   "total": {
    "display": "block",
-   "fontSize": "38px"
+   "fontSize": "48px"
   },
   "sector": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "gate": {
    "display": "block",
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "block",
+   "display": "none",
    "height": "12px"
   }
  },
@@ -292,7 +292,7 @@
  },
  "pause": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -305,23 +305,23 @@
   },
   "br": {
    "display": "block",
-   "right": "28px",
-   "bottom": "24px"
+   "right": "342px",
+   "bottom": "26px"
   },
   "bars": {
    "display": "block",
-   "left": "28px",
-   "bottom": "28px",
-   "width": "340px"
+   "left": "0px",
+   "bottom": "633px",
+   "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "151.906px"
+   "top": "82.2812px"
   },
   "chain": {
-   "display": "block",
-   "bottom": "82.2812px",
-   "width": "680px"
+   "display": "flex",
+   "bottom": "30px",
+   "width": "460px"
   },
   "meter": {
    "display": "none",
@@ -351,7 +351,7 @@
   },
   "score": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "speed": {
    "display": "block",
@@ -359,22 +359,22 @@
   },
   "names": {
    "display": "block",
-   "fontSize": "21px"
+   "fontSize": "15px"
   },
   "total": {
    "display": "block",
-   "fontSize": "38px"
+   "fontSize": "48px"
   },
   "sector": {
    "display": "block",
-   "fontSize": "40px"
+   "fontSize": "34px"
   },
   "gate": {
    "display": "block",
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "block",
+   "display": "none",
    "height": "12px"
   }
  }

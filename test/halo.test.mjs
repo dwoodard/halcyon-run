@@ -1,0 +1,42 @@
+// The desktop HUD in a real browser: it follows the bike, marks gaps, and fits every window size.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { launch, skip, sleep } from "./browser.mjs";
+
+const SIZES = [[1024, 600], [1280, 720], [1440, 810], [1920, 1080], [2560, 1080], [1200, 1000]];
+let page;
+const size = (width, height) => page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+const gap = (dist, lead, boost) => page.js(`(()=>{const g=__run.game,n=9000+Math.floor(g.s)*4,c=(id,lane,s,v)=>({id,kind:"sedan",lane,to:lane,d:(lane-1.5)*3.6,s:g.s+s,v,ahead:true,blink:0,turnT:0,tint:.1});Object.assign(g,{v:60,d:0,vd:0,safeT:0,boost:${boost},cars:[c(n,1,${dist},28),c(n+1,2,${dist + lead},25)]})})()`);
+const lock = () => page.js("(()=>{const e=document.getElementById('lock');return [e.style.visibility !== 'hidden', e.classList.contains('race'), e.textContent]})()");
+before(async () => { if (skip) return; page = await launch(); await size(1280, 720); await page.open(); await page.key("keyDown", "Enter"); await page.key("keyUp", "Enter"); await page.until("__run.state === 'play'"); await page.emptyRoad(); });
+after(async () => { await page?.close(); });
+
+test("brackets mark a gap with its distance, gold asks for boost, and an empty road has none", { skip }, async () => {
+  assert.equal((await lock())[0], false);
+  await gap(100, 9, 0); await sleep(80); let [on, race, text] = await lock(); assert.deepEqual([on, race], [true, false]); assert.match(text, /^\d+ m$/);
+  await gap(100, 4, 100); await sleep(80); [on, race, text] = await lock(); assert.deepEqual([on, race], [true, true]); assert.match(text, /^Boost\s+\d+ m$/);
+});
+test("shooting the gap shows the headline, the points and the room on each side", { skip }, async () => {
+  await gap(40, 4, 0); await page.until("__run.game.gapsShot === 1"); await sleep(150);
+  assert.ok(await page.js("+getComputedStyle(document.getElementById('shot')).opacity") > 0.9); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
+  await sleep(1200); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
+});
+test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
+  await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,invNext:.5,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
+  const poses = { riding: "{}", wheelie: "{manual:'Wheelie',bal:0}", grind: "{grind:1,bal:0}", jump: "{air:true,z:6,vz:0}" };
+  for (const [w, h] of SIZES) {
+    await size(w, h);
+    for (const [pose, force] of Object.entries(poses)) {
+      await page.js(`window.__force=${force};Object.assign(__run.game,{manual:null,grind:0,air:false,z:0,d:0,vd:0});0`); await sleep(550);   // let the camera catch up
+      const bad = await page.js(`(() => {
+        const box = (id, r = document.getElementById(id).getBoundingClientRect()) => ({ id, l: r.left, t: r.top, r: r.right, b: r.bottom }), out = [], word = (id) => { const g = document.createRange(); g.selectNodeContents(document.getElementById(id)); return box(id, g.getBoundingClientRect()); };
+        const all = [...["score", "sector", "gate", "speed", "invLab", "names", "total"].map(word), box("window")]; if (!document.getElementById("meter").hidden) all.push(box("meter"));
+        for (const b of all) if (b.l < 0 || b.t < 0 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) out.push(b.id + " off screen");
+        for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 5 && b.t < a.b - 5) out.push(a.id + " overlaps " + b.id); }
+        const s = getComputedStyle(document.documentElement), n = (k) => parseFloat(s.getPropertyValue(k)); if (n("--hy") + n("--hr") > innerHeight - 120 || n("--hx") < n("--hr") || n("--hx") > innerWidth - n("--hr")) out.push("arcs out of place");
+        return out; })()`);
+      assert.deepEqual(bad, [], `${w}x${h} ${pose}`);
+    }
+  }
+});
+test("no errors", { skip }, () => assert.deepEqual(page.errors, []));

@@ -305,7 +305,8 @@ export class Game {
       const from = this.cars.find((o) => o.id === q.from); this.squeeze = null;
       if (from && this.between(c, from)) {
         const free = (Math.abs(c.d - from.d) - KINDS[c.kind].hw - KINDS[from.kind].hw) / 2 - BIKE.hw, points = this.trick("Shot the gap", GAP_POINTS + Math.round(GAP_TIGHT * clamp((0.55 - free) / 0.32, 0, 1) / 10) * 10, { mult: 3 });
-        this.gapsShot++; this.nearMisses += 2; this.boost = Math.min(100, this.boost + 28); this.emit("gap", { free, points }); return;
+        this.gapsShot++; this.nearMisses += 2; this.boost = Math.min(100, this.boost + 28); const l = c.d < from.d ? c : from, r = l === c ? from : c;
+        this.emit("gap", { free, points, left: this.d - BIKE.hw - l.d - KINDS[l.kind].hw, right: r.d - KINDS[r.kind].hw - this.d - BIKE.hw }); return;
       }
       if (q.miss) this.nearMiss(q.miss);
     }

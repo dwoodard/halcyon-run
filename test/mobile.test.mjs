@@ -71,4 +71,5 @@ test("screenshots", { skip: skip || !process.env.SHOTS }, async () => {
   await size(844, 390); await start(); await save("menu-gone"); await tap("t-q"); await sleep(700); await down(1, 180, 230); await move(1, 200, 215); await press(2, "t-boost"); await sleep(250); await save("wheelie"); await up(1); await up(2);
   await tap("t-pause"); await sleep(400); await save("pause"); await page.open(); await sleep(500); await save("title"); await size(390, 844); await sleep(400); await save("portrait");
 });
+test("a phone never downloads the desktop HUD", { skip }, async () => { assert.ok(!page.requested.some((p) => p.includes("halo"))); assert.equal(await page.js("document.body.classList.contains('halo')"), false); });
 test("no errors", { skip }, () => assert.deepEqual(page.errors, []));

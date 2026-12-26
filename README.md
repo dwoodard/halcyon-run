@@ -42,6 +42,7 @@ The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys
 ## Files
 
 - `touch.js`: the mobile controls. Desktop never loads it.
+- `halo.js`: the desktop HUD around the bike. Phones never load it.
 
 - `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.
 - `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.
