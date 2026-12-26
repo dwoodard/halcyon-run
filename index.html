@@ -88,7 +88,7 @@ addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; cam
 
 // ---- state: "title" runs the autopilot demo behind the menu, "play" is the player's endless ride
 const audio = createAudio(), held = new Set();
-let touch = null, halo = null;   // touch controls on phones and tablets, the halo HUD everywhere else, see the end of this file
+let touch = null, halo = null, tune = null;   // touch controls on phones and tablets, the halo HUD everywhere else, see the end of this file
 let bike, world, game, state = "title", paused = false, best = 0, cam = 0, crashSide = 1;
 try { best = +localStorage.getItem("halcyon-run-best-chains") || 0; } catch {}
 const newSeed = () => +params.get("seed") || (Math.random() * 1e9) | 0;
@@ -150,7 +150,7 @@ function hud(dt) {
 // ---- frame loop: fixed 120 Hz rules, rendered once per frame
 const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
 // shooting a gap: slow motion and a camera high over the bike that looks forward through the gap, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
-const CLOSE_TIME = 1, CLOSE_MAX = 1.4, CLOSE_UP = 6.5, CLOSE_BACK = 6, CLOSE_AHEAD = 5, calm = matchMedia("(prefers-reduced-motion: reduce)");   // real seconds aimed for, the limit beside long trucks, and the camera: metres above the road (over the trucks), behind the bike, and ahead of it to look at
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.6, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
 let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
@@ -160,7 +160,7 @@ function events() {
     if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
     if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
     if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
-    if (e.type === "squeeze" && state === "play") { closeT = CLOSE_MAX; closeRate = clamp(e.seconds / CLOSE_TIME, 0.12, 0.5); }
+    if (e.type === "squeeze" && state === "play") { closeT = CLOSE.time * 1.4; closeRate = clamp(e.seconds / CLOSE.time, 0.1, 1); }
     if (e.type === "gap") { if (e.streak) toast(e.streak > 1 ? `${e.streak} gaps` : "Gap"); else if (halo) shotEvent = e; else toast(`Shot the gap +${e.points}`); shake = Math.max(shake, e.streak ? 0.12 : 0.3); world.burst(tmp.copy(p).setY(p.y + 0.6), e.streak ? 25 : 60, 0x6dffc4, fwd.clone().multiplyScalar(game.v), 9); }
     if (e.type === "near" && !game.weave) toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
@@ -180,8 +180,8 @@ function placeCamera(dt, p) {
     const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
   } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
   else {
-    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, aim = 1 - (1 - z) ** 3, a = T.at(game.s - mix(back, CLOSE_BACK, z), mix(camD * 0.94, game.d, z)), b = T.at(game.s + mix(9, CLOSE_AHEAD, aim), mix(camD * 0.8 + game.d * 0.1, game.d, aim));   // aim leads the move up and trails the move down, so the bike stays in view
-    camPos.set(a.x, a.y + mix(up, CLOSE_UP, z) + game.z * 0.6 * (1 - z), a.z); camLook.set(b.x, b.y + 0.9 * (1 - z) + game.z * 0.75, b.z); fov = mix(fov, 60, z); roll *= 1 - z;   // rises with the bike but keeps the landing in view
+    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, aim = 1 - (1 - z) ** 3, tilt = CLOSE.angle * Math.PI / 180, ahead = 5.8 * Math.cos(tilt), a = T.at(game.s - mix(back, CLOSE.distance * Math.cos(tilt) - ahead, z), mix(camD * 0.94, game.d, z)), b = T.at(game.s + mix(9, ahead, aim), mix(camD * 0.8 + game.d * 0.1, game.d, aim));   // aim leads the move up and trails the move down, so the bike stays in view
+    camPos.set(a.x, a.y + mix(up, CLOSE.distance * Math.sin(tilt), z) + game.z * 0.6 * (1 - z), a.z); camLook.set(b.x, b.y + 0.9 * (1 - z) + game.z * 0.75, b.z); fov = mix(fov, 60, z); roll *= 1 - z;   // rises with the bike but keeps the landing in view
   }
   shake = Math.max(0, shake - dt * 1.4); const j = (state === "play" ? 0.012 * rush * rush + (game.boosting ? 0.012 : 0) : 0) + shake * 0.22;
   camPos.x += Math.sin(time * 61) * j; camPos.y += Math.sin(time * 47) * j; camPos.z += Math.sin(time * 53) * j;
@@ -194,10 +194,10 @@ function frame() {
   if (raw < 0.2) { slow += raw; if (++frames === 90) { if (slow / 90 > 0.022 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); } slow = frames = 0; } }
   if (!paused) {
     const close = (closeT = game.threading ? Math.max(0, closeT - real) : 0) > 0;   // a line that goes bad, or a crash, ends it at once
-    slowK = near(slowK, close ? 1 : 0, real * (close ? 12 : 5)); zoom += ((close && !calm.matches ? 1 : 0) - zoom) * Math.min(1, real * (close ? 9 : 4.5));
+    slowK = near(slowK, close ? 1 : 0, real * (close ? 12 : 5)); zoom += ((close && !calm.matches ? 1 : 0) - zoom) * Math.min(1, real * (close ? CLOSE.rise : CLOSE.fall));
     const dt = real * (1 - (1 - closeRate) * slowK);
     if (shotEvent && !close) { halo.shot(shotEvent); shotEvent = null; }   // the headline waits until the bike is out
-    time += dt; const cmd = state === "play" && !params.has("bot") ? input() : pilot(game);
+    time += dt; const cmd = tune && state === "play" ? tune.drive(game) : state === "play" && !params.has("bot") ? input() : pilot(game);
     for (acc += dt; acc >= STEP; acc -= STEP) game.step(cmd, STEP);
     if (game.grind) world.burst(bike.vehicle.localToWorld(tmp.set(-0.6, 0.05, 0)), 2, 0xffd080, fwd.clone().multiplyScalar(game.v * 0.75), 4);
     const p = game.track.at(game.s, game.d), crash = game.crashT > 0 ? Math.min(1, (1.5 - game.crashT) * 5) : 0;
@@ -218,6 +218,7 @@ try {
   // a finger as the main pointer means phone or tablet; everything else never even downloads touch.js, and phones never download halo.js
   if (matchMedia("(pointer: coarse)").matches || params.has("touch")) touch = (await import("./touch.js")).mountTouch({ pause: () => pause(true), camera: () => { cam = (cam + 1) % 3; snapCam = true; }, mute: () => audio.toggle() });
   else halo = (await import("./halo.js")).mountHalo();
+  if (params.has("tune")) tune = (await import("./tune.js")).mountTune(CLOSE);
   scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
   if (params.has("bot")) begin("play");
   window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, get view() { const p = bike.vehicle.position; return { height: camera.position.y - p.y, down: -camera.getWorldDirection(new THREE.Vector3()).y, bikeY: (1 - p.clone().setY(p.y + 0.6).project(camera).y) / 2 }; }, renderer };   // for debugging and screenshots
