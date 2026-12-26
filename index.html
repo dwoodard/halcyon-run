@@ -61,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level is faster</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -70,7 +70,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { Game, pilot, SECTOR, CHAIN_TIME, INV_TIME, INV_LEVELS } from "./sim.js";
+import { Game, pilot, SECTOR, CHAIN_TIME, INV_TIME, INV_LEVELS, INV_SPEED } from "./sim.js";
 import { loadBike } from "./bike.js";
 import { loadWorld } from "./world.js";
 import { createAudio } from "./audio.js";
@@ -167,7 +167,7 @@ function events() {
     if (e.type === "near" && !game.weave) toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
     if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
-    if (e.type === "invincible") { toast(e.level > 1 ? `Level ${e.level}: speed ×${2 ** e.level}` : "Invincible"); world.burst(tmp.copy(p).setY(p.y + 0.6), 90, [0xffc040, 0xff5fd2, 0xa070ff][e.level - 1], fwd.clone().multiplyScalar(game.v), 9); }
+    if (e.type === "invincible") { toast(e.level > 1 ? `Level ${e.level}: speed ×${INV_SPEED[e.level - 1]}` : "Invincible"); world.burst(tmp.copy(p).setY(p.y + 0.6), 90, [0xffc040, 0xff5fd2, 0xa070ff][e.level - 1], fwd.clone().multiplyScalar(game.v), 9); }
     if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);

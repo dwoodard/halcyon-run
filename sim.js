@@ -8,7 +8,7 @@ const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
-export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
+export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = [1.5, 2, 4], INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; what each level multiplies boost speed and pull by; last level
 export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up
 export const WEAVE = { dt: 0.05, steps: 24, cell: 0.5, half: 15, moves: 3, every: 0.04 };   // the invincible weave: plan step (s), steps ahead, grid (m), cells each side, cells per step sideways, seconds between plans
 export const DANGER = { warn: 1.5, now: 0.7 };   // seconds before a hit that the lane turns orange, then red
@@ -206,7 +206,7 @@ export class Game {
     const wasBoosting = this.boosting;
     this.boosting = !!(power && input.boost && (this.air || this.manual || this.grind || !input.brake) && this.boost > (wasBoosting ? 0 : 10));
     if (this.boosting && !wasBoosting) this.emit("boost");
-    const surge = this.invOn && this.boosting ? INV_SPEED ** this.invLevel : 1, top = V_BOOST * surge;
+    const surge = this.invOn && this.boosting ? INV_SPEED[this.invLevel - 1] : 1, top = V_BOOST * surge;
     if (this.crashT <= 0 && this.v > top) this.v = Math.max(top, this.v - Math.max(35, (this.v - V_BOOST) / (this.invOn ? Math.max(0.05, this.inv * INV_TIME * 0.85) : 0.5)) * dt);   // speed from invincibility is gone by the time the bar runs out
     if (this.crashT > 0) {
       this.v = Math.max(0, this.v - 60 * dt); this.crashT -= dt;
