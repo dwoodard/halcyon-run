@@ -7,6 +7,7 @@ const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 // ramp truck deck: rises from z0 at the tail (x0) to z1 at the lip (x1), measured from the truck centre
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
+export const NOSE_SLOW = 4;   // m/s lost per second in a stoppie, the whole way
 export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points per level; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
@@ -216,14 +217,16 @@ export class Game {
     // speed
     const v0 = this.v;
     const wasBoosting = this.boosting;
-    this.boosting = !!(power && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
+    const nose = this.manual === "Stoppie" && !this.invOn;   // the front brake is on, so no boost
+    this.boosting = !!(power && !nose && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
     if (this.boosting && !wasBoosting) this.emit("boost");
     const surge = this.invOn && this.boosting ? 1 + (INV_SPEED[this.invLevel - 1] - 1) * Math.min(1, this.burstLeft) : 1, top = V_BOOST * surge;
     if (this.crashT <= 0 && this.v > top) this.v = Math.max(top, this.v - Math.max(35, (this.v - V_BOOST) / 0.3) * dt);   // a burst slows down over its last second
     if (this.crashT > 0) {
       this.v = Math.max(0, this.v - 60 * dt); this.crashT -= dt;
       if (this.crashT <= 0) this.respawn();
-    } else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
+    } else if (nose) this.v = Math.max(0, this.v - NOSE_SLOW * dt);
+    else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
       if (this.grind) this.v = near(this.v, Math.max(this.v, V_MAX), 5 * dt);
     } else if (input.brake && !this.air && !this.manual && !this.grind) this.v = Math.max(0, this.v - 33.8 * dt);
     else if (this.boosting) { this.v = Math.max(this.v, Math.min(top, this.v + (this.invOn ? 40 : 26) * surge * dt)); if (!this.invOn) this.boost = Math.max(0, this.boost - 26 * dt); }

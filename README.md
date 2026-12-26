@@ -21,7 +21,7 @@ python3 -m http.server 8000
 | W | Go invincible, once a level is stored |
 | In the air | ← → spin, ↑ ↓ flip, A D barrel roll |
 | Quick ↓ ↑ | Wheelie, balance with ↑ ↓ and lean on ↓ to set it down |
-| Quick ↑ ↓ | Stoppie, balance with ↑ ↓ and lean on ↑ to set it down |
+| Quick ↑ ↓ | Stoppie, which slowly slows you down, balance with ↑ ↓ and lean on ↑ to set it down |
 | Rail grind | Jump near the guard rail, balance with ← →, Space to jump off |
 | C, M, P | Camera, mute, pause |
 

@@ -156,6 +156,13 @@ test("losing the balance drops the wheel and keeps the chain; only leaning furth
     const c = tip(); run(c, { [worse]: true }, 1); assert.equal(c.crashes, 1);
   }
 });
+test("a stoppie slows the bike slowly and evenly, whatever keys are held; a wheelie keeps its speed", () => {
+  for (const from of [40, 70, 90]) for (const boost of [false, true]) {
+    const g = empty(); g.v = from; g.boost = 100; g.startBalance("Stoppie"); const lost = []; for (let i = 0; i < 4; i++) { const v = g.v; run(g, (x) => { x.bal = 0; return { boost, gas: true }; }, 0.5); lost.push(v - g.v); }
+    for (const l of lost) assert.ok(Math.abs(l - lost[0]) < 0.1 && l > 1.5 && l < 2.6, `from ${from}: ${lost}`); assert.equal(g.boost, 100);
+  }
+  const w = empty(); w.v = 50; w.startBalance("Wheelie"); run(w, (x) => { x.bal = 0; return {}; }, 2); assert.equal(w.v, 50);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
