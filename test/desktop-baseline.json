@@ -86,7 +86,7 @@
    "height": "14px"
   }
  },
- "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanWGo invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses themSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Quick ↓ ↑Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
+ "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanWGo invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses themSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster) · Space to dodge a car, hold it to brakeQuick ↓ ↑Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
   "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",

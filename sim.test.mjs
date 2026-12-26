@@ -139,6 +139,27 @@ test("boosting on the lit road to a gap uses no boost and still fills a little; 
     assert.ok(on.lit && on.g.filling && on.g.boosting, `tank ${tank}`); assert.equal(on.low >= on.from, true); assert.ok(on.up > 6 && on.up < 10, `up ${on.up}`); assert.equal(on.g.gapsShot, 0); }
   assert.ok(ride(laneD(3), 50).up < -20); assert.ok(ride(0, 50, []).up < -20);
 });
+test("holding jump in the air saves a jump that would hit a car", () => {
+  const go = (jump) => { const g = empty(); g.v = 72; g.d = laneD(1); g.cars = [car({ s: g.s + 60 })]; g.launch(6.2, false); let t = 0; run(g, () => ({ jump: jump && (t += DT) > 0.4 }), 4); return g; };
+  assert.equal(go(false).crashes, 1); const g = go(true); assert.equal(g.crashes, 0);
+});
+test("a tap of jump in the air dodges to a clear spot only when a car is in the way, and boxed in it leaves the brake to do it", () => {
+  const go = (cars, tap = true) => { const g = empty(); g.v = 72; g.d = laneD(1); g.cars = cars; g.launch(6.2, false); let i = 0; run(g, () => ({ jump: tap && i++ >= 24 && i < 30 }), 1.7); return { g, dodged: g.drain().filter((e) => e.type === "dodge").length }; };
+  const ahead = (lane, id, o = {}) => car({ id, lane, to: lane, d: laneD(lane), s: 60, ...o });
+  assert.equal(go([ahead(1, 1)], false).g.crashes, 1);
+  const one = go([ahead(1, 1)]); assert.equal(one.dodged, 1); assert.equal(one.g.crashes, 0); assert.ok(Math.abs(one.g.d - laneD(1)) > 1);
+  const row = go([ahead(1, 1), ahead(2, 2), ahead(3, 3)]); assert.equal(row.dodged, 1); assert.equal(row.g.crashes, 0);   // the gap between two cars counts as clear
+  const clear = go([ahead(3, 1)]); assert.equal(clear.dodged, 0); assert.ok(Math.abs(clear.g.d - laneD(1)) < 0.5);
+  const wall = empty(); wall.v = 72; wall.d = laneD(1); wall.cars = [0, 1, 2, 3].map((l) => ahead(l, l + 1, { kind: "truck", s: 75 })); wall.launch(6.2, false); let t = 0; run(wall, () => ({ jump: (t += DT) > 0.2 }), 2.5); assert.equal(wall.crashes, 0);
+});
+test("the air brake holds after landing until it is let go, without loading a jump, and a press from before take-off does not count", () => {
+  const g = empty(); g.v = 72; g.boost = 100; g.launch(6.2, false); run(g, { jump: true, boost: true }, 0.5); assert.ok(g.air && g.braking && !g.boosting); assert.ok(g.v < 50, `v ${g.v}`); assert.equal(g.boost, 100);
+  run(g, { jump: true }, 4); assert.equal(g.air, false); assert.equal(g.v, 0); assert.equal(g.charge, 0); run(g, { gas: true }, 0.5); assert.ok(!g.air && !g.braking && g.v > 3);
+  run(g, { gas: true, jump: true }, 0.3); assert.ok(g.charge > 0); run(g, { gas: true }, 0.05); assert.equal(g.air, true);
+  const h = empty(); h.v = 60; h.step({ jump: true }, DT); h.launch(8, true); const v = h.v; run(h, { jump: true }, 0.5); assert.equal(h.v, v);
+  const slow = empty(); slow.v = 12; slow.launch(6.2, false); run(slow, { jump: true }, 0.5); assert.equal(slow.v, 12);
+  const inv = empty(); inv.v = 60; inv.stored = 1; inv.step({ burst: true }, DT); inv.launch(6.2, false); run(inv, { jump: true }, 0.5); assert.ok(inv.invOn && inv.v >= 60);
+});
 test("a quick down-up is a wheelie, a quick up-down a stoppie, and slow or repeated presses are neither", () => {
   const play = (...presses) => { const f = new Flick(); return presses.map(([dir, ms]) => f.press(dir, ms)); };
   assert.deepEqual(play([-1, 0], [1, 120]), [0, 1]); assert.deepEqual(play([1, 0], [-1, 120]), [0, -1]); assert.deepEqual(play([-1, 0], [1, FLICK + 40]), [0, 0]); assert.deepEqual(play([1, 0], [1, 100]), [0, 0]);

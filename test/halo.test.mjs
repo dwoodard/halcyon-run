@@ -38,6 +38,11 @@ test("the game keeps running when a burst ends", { skip }, async () => {
   await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:3,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.js("__run.game.inv=0.15;0"); await page.until("!__run.game.invOn", 7000);
   const t = await page.js("__run.game.time"); await sleep(400); assert.ok(await page.js("__run.game.time") > t + 0.2, "frozen"); assert.deepEqual(page.errors, []);
 });
+test("Space in the air dodges a car, and holding it brakes", { skip }, async () => {
+  await page.js("(()=>{const g=__run.game;Object.assign(g,{v:72,vd:0,d:-1.8,safeT:0,invOn:false,invLevel:0,stored:0,crashT:0,manual:null,grind:0,ramp:null,cells:[],cars:[{id:7101,kind:'sedan',lane:1,to:1,d:-1.8,s:g.s+60,v:28,ahead:true,blink:0,turnT:0,tint:.3}]});window.__c=g.crashes;g.launch(7,false)})()");
+  await page.key("keyDown", "Space"); await page.until("__run.game.dodge !== null && __run.game.braking", 1500); await page.until("__run.game.v < 40", 2500); await page.key("keyUp", "Space"); await page.until("!__run.game.braking && !__run.game.air", 2500);
+  assert.equal(await page.js("__run.game.crashes - __c"), 0); assert.deepEqual(page.errors, []);
+});
 test("flicking down-up on the arrows is a wheelie, up-down a stoppie, and A and D do nothing on the road", { skip }, async () => {
   const tap = async (code) => { await page.key("keyDown", code); await sleep(40); await page.key("keyUp", code); }, reset = () => page.js("Object.assign(__run.game,{v:50,d:0,vd:0,manual:null,safeT:0,crashT:0,cars:[]});0");
   for (const [keys, kind] of [[["ArrowDown", "ArrowUp"], "Wheelie"], [["ArrowUp", "ArrowDown"], "Stoppie"], [["KeyA"], null], [["KeyD"], null]]) { await reset(); await sleep(350); for (const k of keys) await tap(k); await sleep(80); assert.equal(await page.js("__run.game.manual"), kind, keys.join()); }

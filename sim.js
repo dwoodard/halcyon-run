@@ -7,6 +7,7 @@ const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 // ramp truck deck: rises from z0 at the tail (x0) to z1 at the lip (x1), measured from the truck centre
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
+export const AIR_BRAKE = 60, AIR_SLOWEST = 15, DODGE_V = 18;   // m/s lost per second while jump is held in the air, the speed it stops at, and how fast a dodge goes sideways
 export const NOSE_SLOW = 4;   // m/s lost per second in a stoppie, the whole way
 export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
@@ -60,7 +61,7 @@ export class Game {
       time: 0, s: 0, d: laneD(1), v: 24, vd: 0, lean: 0, accel: 0, steer: 0,
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
-      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, coast: false, wantBurst: false, wasBurst: false, smashed: 0, wrecked: new Map(),
+      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, coast: false, wantBurst: false, wasBurst: false, wasJump: false, airBrake: false, dodge: null, dodgeT: 0, smashed: 0, wrecked: new Map(),
       shots: [], squeeze: null, slowId: null, threading: null, filling: false, danger: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
@@ -214,20 +215,24 @@ export class Game {
     const down = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake, rollL: input.roll < 0, rollR: input.roll > 0 };
     for (const k in down) this.holds[k] = down[k] ? (this.holds[k] || 0) + dt : 0;
     const power = this.crashT <= 0;
+    // jump pressed in the air darts aside if a car is in the way. It is also the brake, and it stays the brake after landing until it is let go. A press from before take-off does not count
+    if (!input.jump || !power) this.airBrake = false; else if (this.air && !this.wasJump) { this.airBrake = true; if (!this.invOn && this.safeT <= 0) { this.dodge = this.findDodge(); if (this.dodge !== null) this.dodgeT = 0.6, this.emit("dodge", { side: Math.sign(this.dodge - this.d) }); } }
+    this.wasJump = !!input.jump; const braking = this.braking = this.airBrake && !this.invOn && !this.grind;
     this.safeT = Math.max(0, this.safeT - dt); this.scrapeT = Math.max(0, this.scrapeT - dt);
 
     // speed
     const v0 = this.v;
     const wasBoosting = this.boosting;
     const nose = this.manual === "Stoppie" && !this.invOn;   // the front brake is on, so no boost
-    this.boosting = !!(power && !nose && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
+    this.boosting = !!(power && !nose && !braking && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
     if (this.boosting && !wasBoosting) this.emit("boost");
     const surge = this.invOn && this.boosting ? 1 + (INV_SPEED[this.invLevel - 1] - 1) * Math.min(1, this.burstLeft) : 1, top = V_BOOST * surge;
     if (this.crashT <= 0 && this.v > top) this.v = Math.max(top, this.v - Math.max(35, (this.v - V_BOOST) / 0.3) * dt);   // a burst slows down over its last second
     if (this.crashT > 0) {
       this.v = Math.max(0, this.v - 60 * dt); this.crashT -= dt;
       if (this.crashT <= 0) this.respawn();
-    } else if (nose) this.v = Math.max(0, this.v - NOSE_SLOW * dt);
+    } else if (braking) this.v = Math.min(this.v, Math.max(this.air ? AIR_SLOWEST : 0, this.v - (this.air ? AIR_BRAKE : 33.8) * dt));
+    else if (nose) this.v = Math.max(0, this.v - NOSE_SLOW * dt);
     else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
       if (this.grind) this.v = near(this.v, Math.max(this.v, V_MAX), 5 * dt);
     } else if (input.brake && !this.air && !this.manual && !this.grind) this.v = Math.max(0, this.v - 33.8 * dt);
@@ -246,8 +251,11 @@ export class Game {
     const grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = this.air ? 0 : 0.28 * Math.min(this.v, V_BOOST) ** 2 * k;   // capped, or no bend could be held at invincible speed
     this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.gapPull(push) ?? this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
     if (this.weave) { this.vd += (clamp((this.weaveAt(this.weave.t + 0.07) - this.d) / 0.07, -34, 34) - this.vd) * Math.min(1, 26 * dt); this.steer = near(this.steer, clamp(this.vd / 14, -1, 1), 14 * dt); }
+    // a dodge holds its line until shortly after landing, so a bend does not push the bike back into the car. Steering takes over at once
+    if (this.dodge !== null && (!power || this.grind || this.ramp || (!this.air && (input.steer || (this.dodgeT -= dt) <= 0)))) this.dodge = null;
+    if (this.dodge !== null) { const left = this.dodge - this.d; this.vd += (clamp(left / 0.06, -DODGE_V, DODGE_V) - this.vd) * Math.min(1, 25 * dt); }
     this.d += this.vd * dt;
-    const lean = this.air ? 0 : this.weave ? clamp(this.vd * 0.055, -0.95, 0.95) : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
+    const lean = this.dodge !== null ? clamp(this.vd * 0.04, -0.7, 0.7) : this.air ? 0 : this.weave ? clamp(this.vd * 0.055, -0.95, 0.95) : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
     this.lean += (lean - this.lean) * Math.min(1, (this.weave ? 16 : 7) * dt);
     if (this.grind) { this.d = this.grind * RAIL.d; this.vd = 0; this.z = RAIL.z; }
     else if (this.air) this.d = clamp(this.d, -RAIL.d, RAIL.d);
@@ -262,7 +270,7 @@ export class Game {
     const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!(input.nohands || input.wheelie), keyE = !!(input.superman || input.stoppie), tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
     this.wasManual = keyQ; this.wasNose = keyE;
     if (this.air) this.fly(input, dt);
-    else if (grounded && input.jump) this.charge = Math.min(1, this.charge + dt / 0.5);
+    else if (grounded && input.jump && !this.airBrake) this.charge = Math.min(1, this.charge + dt / 0.5);
     else if (grounded && this.charge > 0) { const vz = 4.8 + 2.8 * this.charge; if (this.grind) this.hopOff(vz); else { this.endBalance(); this.launch(vz, false); } }
     if (grounded && !this.air && !this.grind && (tapQ || tapE)) {
       const kind = tapQ ? "Wheelie" : "Stoppie"; if (this.manual === kind) this.endBalance(); else if (this.v > 10) { this.endBalance(); this.startBalance(kind); }
@@ -384,6 +392,15 @@ export class Game {
   }
   aim(g) {   // 0..1, how well the bike is lined up with a gap; 1 only when its line, drift included, clears both cars
     const off = Math.max(Math.abs(this.d - g.d), Math.abs(this.d + this.vd * 0.12 - g.d)), room = g.free * 0.85; return off <= room ? 1 : clamp(0.9 - (off - room) / 1.5, 0, 0.9);
+  }
+  findDodge() {   // the nearest clear place across the road when this jump is about to hit a car, or null when it is not, or nowhere is clear
+    const land = (this.vz + Math.sqrt(this.vz * this.vz + 2 * AIR_G * this.z)) / AIR_G, until = land + 0.8, step = 0.04, high = (t) => t < land ? this.z + this.vz * t - AIR_G * t * t / 2 : 0;
+    const cars = this.cars.filter((c) => !c.gone && Math.abs(c.s - this.s) < 160).map((c) => ({ c, w: KINDS[c.kind].hw + BIKE.hw, reach: KINDS[c.kind].hl + BIKE.hl }));
+    const hits = (at, room) => { for (let t = 0; t <= until; t += step) for (const { c, w, reach } of cars) {
+      const side = c.to === c.lane ? c.d : near(c.d, laneD(c.to), 2.4 * t); if (Math.abs(c.s - this.s + (c.v - this.v) * t) < reach + room && Math.abs(side - at(t)) < w + room && high(t) < ROOF[c.kind] + 0.1) return true; } return false; };
+    if (!hits((t) => this.d + this.vd * Math.min(t, land), 0.05)) return null;
+    let best = null; for (let d = -7.2; d <= 7.21; d += 0.3) if ((best === null || Math.abs(d - this.d) < Math.abs(best - this.d)) && !hits((t) => near(this.d, d, DODGE_V * Math.max(0, t - 0.05)), 0.2)) best = d;
+    return best;
   }
   // ---- crash warning: where the bike is heading with the keys as they are now, the first car that is in the way, and the way out.
   // danger: { car, time, hot, d (the lane it is in), out (where to steer, null when boxed in) }
