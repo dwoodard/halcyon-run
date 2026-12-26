@@ -24,6 +24,8 @@ const CSS = `
   #arcs .top { stroke: var(--mint); stroke-width: 4; opacity: 0; }
   #lock { left: 0; top: 0; color: var(--mint); font-size: 22px; font-weight: 800; font-style: italic; transition: none; } #lock.race { color: var(--gold); }
   #lock::before, #lock::after { content: ""; position: absolute; top: 0; bottom: 0; width: 12px; border: 4px solid; } #lock::before { left: 0; border-right: 0; } #lock::after { right: 0; border-left: 0; }
+  #threat { left: 0; top: 0; border: 3px solid #ff8a3d; border-radius: 4px; background: #ff8a3d22; transition: none; } #threat.hot { border: 4px solid #ff3b30; background: #ff3b3030; box-shadow: 0 0 22px #ff3b30a0; }
+  #safe { left: var(--hx); top: calc(var(--hy) - var(--hr) * 1.2 - 54px); transform: translateX(-50%); padding: 6px 18px; border-radius: 17px; background: var(--mint); color: #05070d; font-size: 18px; font-weight: 800; font-style: italic; text-shadow: none; opacity: 0; } body:not(.play) #safe { visibility: hidden; }
   #lock span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; }
   #shot { inset: 26% 0 auto; display: grid; grid-template-columns: 1fr 150px 1fr; font-size: min(8.4vw, 15vh); line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.02em; white-space: nowrap; }
   #shot b:first-child { text-align: right; } #shot b:last-child { grid-column: 3; color: var(--mint); } #shot, #clear { opacity: 0; } body:not(.play) :is(#shot, #clear) { visibility: hidden; }
@@ -39,7 +41,7 @@ export function mountHalo() {
   const arc = (d, name) => `<path class="bed" d="${d}"/><path class="line" d="${d}"/><path class="${name} soft" pathLength="1" d="${d}"/><path class="${name}" pathLength="1" d="${d}"/>`;
   $("bars").insertAdjacentHTML("beforeend", `<svg id="arcs" aria-hidden="true"><g>${arc(LEFT, "boost")}${arc(RIGHT, "inv")}<path class="top" d="${TOP}"/></g></svg>`);
   const arcs = $("arcs"), ring = arcs.firstChild, boost = arcs.querySelectorAll(".boost"), inv = arcs.querySelectorAll(".inv"), closing = arcs.querySelector(".top");
-  const lock = add("lock", "<span></span>"), shot = add("shot", "<b>SHOT</b><b>THE GAP</b>"), clear = add("clear", "<i><span></span></i><i><span></span></i><b></b>");
+  const lock = add("lock", "<span></span>"), threat = add("threat", ""), safe = add("safe", "CLEAR"), shot = add("shot", "<b>SHOT</b><b>THE GAP</b>"), clear = add("clear", "<i><span></span></i><i><span></span></i><b></b>");
   const v = new THREE.Vector3(), still = matchMedia("(prefers-reduced-motion: reduce)");
   const project = (x, y, z, camera) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; };
 
@@ -55,7 +57,13 @@ export function mountHalo() {
     }
     lock.style.visibility = show ? "" : "hidden"; lock.style.opacity = show || "";
   }
+  function warn(game, camera) {   // a box around the car the bike is about to hit
+    const w = game.danger, c = w?.car, show = w && game.time - w.since > 0.08; threat.style.visibility = show ? "" : "hidden"; if (!show) return;
+    const k = KINDS[c.kind], l = game.track.at(c.s - k.hl, c.d - k.hw), r = game.track.at(c.s - k.hl, c.d + k.hw), [x0, y0] = project(l.x, l.y + 0.2, l.z, camera), [x1, y1] = project(r.x, r.y + { sedan: 1.4, van: 2.1, truck: 3.5 }[c.kind], r.z, camera);
+    threat.classList.toggle("hot", w.hot); threat.style.transform = `translate(${x0 - 8}px, ${y1 - 8}px)`; threat.style.width = `${Math.max(8, x1 - x0 + 10)}px`; threat.style.height = `${Math.max(8, y0 - y1 + 10)}px`;
+  }
   return {
+    clear() { const fade = [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }]; for (const el of [safe, closing]) el.animate(fade, 700); },
     update(game, camera, bike, riderView, zoom) {
       const W = innerWidth, H = innerHeight; let x = W / 2, y = H * 0.64, r = H * 0.195; camera.updateMatrixWorld();
       if (!riderView) {   // stay on the bike, but never on top of the numbers below it
@@ -66,7 +74,7 @@ export function mountHalo() {
       ring.setAttribute("transform", `scale(${(r / 100).toFixed(4)})`);
       for (const e of boost) e.style.strokeDasharray = `${game.boost / 100} 2`; for (const e of inv) e.style.strokeDasharray = `${game.inv} 2`;
       root.setProperty("--zoom", zoom.toFixed(3));   // the close-up is about the cars, so the gauges step back
-      lockOn(game, camera, zoom);
+      lockOn(game, camera, zoom); warn(game, camera);
     },
     shot(e) {
       const cm = (m) => `${Math.max(0, Math.round(m * 100))} cm`, sides = clear.querySelectorAll("i span"); sides[0].textContent = cm(e.left); sides[1].textContent = cm(e.right); clear.lastChild.textContent = `+${e.points}`;

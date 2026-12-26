@@ -158,6 +158,7 @@ function events() {
     if (state !== "title") audio.play(e);
     const p = bike.vehicle.position;
     if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
+    if (e.type === "clear" && state === "play") halo?.clear();
     if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
     if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
     if (e.type === "squeeze" && state === "play") { closeT = CLOSE_MAX; closeRate = clamp(e.seconds / CLOSE_TIME, 0.12, 0.5); }

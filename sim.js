@@ -11,6 +11,7 @@ export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line;
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
 export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up
 export const WEAVE = { dt: 0.05, steps: 24, cell: 0.5, half: 15, moves: 3, every: 0.04 };   // the invincible weave: plan step (s), steps ahead, grid (m), cells each side, cells per step sideways, seconds between plans
+export const DANGER = { warn: 1.5, now: 0.7 };   // seconds before a hit that the lane turns orange, then red
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -58,7 +59,7 @@ export class Game {
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
       inv: 0, invOn: false, invLevel: 0, invNext: 0, boostKey: false, smashed: 0, wrecked: new Map(),
-      shots: [], squeeze: null, slowId: null, threading: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
+      shots: [], squeeze: null, slowId: null, threading: null, danger: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
     this.spawn();
@@ -256,7 +257,7 @@ export class Game {
     if (this.chain && !this.air && !this.ramp && !this.manual && !this.grind && this.crashT <= 0 && (this.chain.t -= dt) <= 0) this.bank();
     this.score += ds * (this.boosting ? 2 : 1);
 
-    this.traffic(dt); this.trackGaps(dt); this.drainInv(v0, dt);
+    this.traffic(dt); this.trackGaps(dt); this.trackDanger(input); this.drainInv(v0, dt);
     for (const c of this.cells) if (!c.taken && Math.abs(c.s - this.s) < 2 && Math.abs(c.d - this.d) < 1.3 && this.crashT <= 0 && this.z < 2.2) {
       c.taken = true; this.cellsTaken++; this.boost = Math.min(100, this.boost + 20); this.score += 50; this.emit("cell", { s: c.s, d: c.d });
     }
@@ -332,9 +333,12 @@ export class Game {
   }
   gapPull(push) {   // light help onto the glowing line: reach it anywhere along its length, let go of the steering, and the bike settles on it. Null when there is none
     if (this.steer || this.crashT > 0) return null;
-    const g = this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : this.boosting ? GAP_CATCH_BOOST : GAP_CATCH)); if (!g) return null;   // narrow beside a ramp truck, which has its own pull
+    const g = this.pullGap(); return g ? (g.d - this.d) * this.pullRate(g) + push : null;
+  }
+  pullGap() { return this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : this.boosting ? GAP_CATCH_BOOST : GAP_CATCH)); }   // narrow beside a ramp truck, which has its own pull
+  pullRate(g) {   // strong all the way while boosting
     const near = clamp(1 - (g.s - this.s) / Math.max(1, this.v - g.a.v) / 2, 0, 1);   // 0 far away, rising to 1 over the last two seconds
-    return (g.d - this.d) * (this.boosting ? 5 : 1.5 + 1.5 * near) + push;   // strong all the way while boosting
+    return this.boosting ? 5 : 1.5 + 1.5 * near;
   }
   passClose(c, across) {   // the bike has just gone past the middle of c
     const q = this.squeeze;
@@ -363,6 +367,36 @@ export class Game {
   }
   aim(g) {   // 0..1, how well the bike is lined up with a gap; 1 only when its line, drift included, clears both cars
     const off = Math.max(Math.abs(this.d - g.d), Math.abs(this.d + this.vd * 0.12 - g.d)), room = g.free * 0.85; return off <= room ? 1 : clamp(0.9 - (off - room) / 1.5, 0, 0.9);
+  }
+  // ---- crash warning: where the bike is heading with the keys as they are now, the first car that is in the way, and the way out.
+  // danger: { car, time, hot, d (the lane it is in), out (where to steer, null when boxed in) }
+  trackDanger(input) {
+    const was = this.danger; this.danger = null;
+    if (this.crashT > 0 || this.invOn || this.safeT > 0 || this.air || this.grind || this.ramp || this.threading) return;
+    const step = 0.05, line = this.heading(clamp(input.steer || 0, -1, 1), step), at = (t) => line[Math.min(line.length - 1, Math.round(t / step))], side = (c, t) => c.to === c.lane ? c.d : near(c.d, laneD(c.to), 2.4 * t);
+    const cars = this.cars.filter((c) => !c.gone && c.s > this.s - 8 && c.s < this.s + 140).map((c) => { const close = Math.max(0.1, this.v - c.v), reach = KINDS[c.kind].hl + BIKE.hl; return { c, w: KINDS[c.kind].hw + BIKE.hw, from: (c.s - this.s - reach) / close, to: (c.s - this.s + reach) / close }; });
+    let hit = null;
+    for (const o of cars) {
+      if (o.c.kind === "ramp" || o.from < 0 || o.from > DANGER.warn || (hit && hit.from < o.from)) continue;
+      for (let t = o.from; t <= Math.min(o.to, o.from + 0.4); t += step) if (Math.abs(side(o.c, t) - at(t)) < o.w) { hit = o; break; }
+    }
+    if (!hit) { if (was?.hot && this.time - was.since > 0.1) this.emit("clear"); return; }
+    const same = was?.car === hit.c; this.danger = { car: hit.c, time: hit.from, hot: hit.from < DANGER.now || (same && was.hot), d: side(hit.c, hit.from), out: this.wayOut(cars, hit, side, same ? was.out : null), since: same ? was.since : this.time };
+  }
+  heading(steer, step) {   // the bike's place across the road over the next 2 s
+    const k = this.track.curve(this.s), grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = 0.28 * Math.min(this.v, V_BOOST) ** 2 * k, g = steer ? null : this.pullGap(), out = [this.d]; let d = this.d, vd = this.vd;
+    for (let t = step; t <= 2; t += step) { const want = steer * grip - push + (g ? (g.d - d) * this.pullRate(g) + push : 0); vd += (want - vd) * Math.min(1, 7 * step); d = clamp(d + vd * step, -HALF_ROAD, HALF_ROAD); out.push(d); }
+    return out;
+  }
+  wayOut(cars, hit, side, last) {   // the nearest place across the road that stays clear past this car; a gap beside it comes first
+    const speed = (5 + 0.12 * this.v) * 0.85, reach = (d) => Math.abs(d - this.d) / speed + 0.12, gap = this.shots.find((g) => !g.race && (g.a === hit.c || g.b === hit.c)); if (gap && reach(gap.d) < hit.from) return gap.d;
+    let best = null, cost = Infinity;
+    for (let d = -7.2; d <= 7.21; d += 0.6) {
+      const t = reach(d), late = Math.max(0, t - hit.from);
+      const blocked = cars.some((o) => { if (o.to < 0 || o.from > hit.to + 0.6) return false; const c = side(o.c, Math.max(0, o.from)); return Math.abs(c - d) < o.w + 0.25 || (o !== hit && o.from < t && (c - this.d) * (c - d) < 0); });
+      const price = Math.abs(d - this.d) + late * 20 - (last !== null && Math.abs(last - d) < 0.7 ? 1.2 : 0) - ((d - this.d) * this.vd > 1 ? 0.8 : 0); if (!blocked && price < cost) { cost = price; best = d; }
+    }
+    return best;
   }
   gapTimes(g) {   // seconds until the front wheel is in the gap, and until the back wheel is out
     const A = KINDS[g.a.kind], B = KINDS[g.b.kind], close = Math.max(1, this.v - (g.a.v + g.b.v) / 2);
@@ -436,7 +470,7 @@ export class Game {
   }
 
   crash(car, bail = false) {
-    this.crashes++; this.crashT = 1.5; this.squeeze = this.threading = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
+    this.crashes++; this.crashT = 1.5; this.squeeze = this.threading = this.danger = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
     const lost = this.chain ? Math.round(this.chain.pts * Math.max(1, this.chain.mult)) : 0; this.chain = null; this.d = clamp(this.d, -HALF_ROAD, HALF_ROAD); this.boosting = false;
     this.v = Math.min(this.v, Math.max(8, car.v * 0.9 * (bail ? 0.5 : 1))); this.vd = 0; this.emit("crash", { s: this.s, d: this.d, bail, lost });
   }

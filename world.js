@@ -203,6 +203,25 @@ export async function loadWorld(scene) {
     }
     pos.needsUpdate = col.needsUpdate = true;
   }
+  // crash warning: the lane to the car ahead turns orange, then red, and green arrows bend toward the way out
+  const HOT = [1.7, 0.1, 0.05], WARN = [1.4, 0.5, 0.08], BARS = 5, TURNS = 8, escVerts = (GN + 1) * 6 + BARS * 4 + TURNS * 6, escGeo = new THREE.BufferGeometry(), escIdx = [];
+  for (let r = 0; r < 3; r++) for (let i = 0; i < GN; i++) { const a = (r * (GN + 1) + i) * 2; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < BARS; i++) { const a = (GN + 1) * 6 + i * 4; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < TURNS; i++) { const a = (GN + 1) * 6 + BARS * 4 + i * 6; escIdx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }
+  escGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(escVerts * 3), 3)); escGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(escVerts * 3), 3)); escGeo.setIndex(escIdx);
+  const escape = new THREE.Mesh(escGeo, gapMat); escape.frustumCulled = false; escape.visible = false; scene.add(escape); let outD = 0, outCar = null;
+  function drawDanger(game, dt, time) {
+    const w = game.danger, from = game.s + 3, rear = w ? w.car.s - KINDS[w.car.kind].hl : 0, len = rear - from; escape.visible = !!w && game.time - w.since > 0.08 && len > 0.5; if (!escape.visible) { outCar = null; return false; }
+    if (outCar !== w.car) { outCar = w.car; outD = w.out ?? game.d; } else if (w.out !== null) outD += (w.out - outD) * Math.min(1, dt * 12);
+    const pos = escGeo.attributes.position, col = escGeo.attributes.color, red = w.hot ? HOT : WARN, beat = w.hot ? 0.8 + 0.2 * Math.sin(time * 26) : 1, go = w.out === null ? 0 : w.hot ? 1 : 0.55, end = len + 12; let v = 0;
+    const put = (s, d, c, f) => { const p = track.at(s, d); pos.setXYZ(v, p.x, p.y + 0.05, p.z); col.setXYZ(v++, c[0] * f, c[1] * f, c[2] * f); };
+    const turn = (x) => { const u = clamp01(x / Math.max(6, len)), k = u * u * (3 - 2 * u); return game.d + (outD - game.d) * k; };   // clear of the lane by the time the car is there
+    for (let i = 0; i <= GN; i++) for (const d of [-0.8, 0.8]) put(from + len * i / GN, w.d + d, red, (w.hot ? 0.4 : 0.14) * beat);
+    for (const d of [-0.62, 0.62]) for (let i = 0; i <= GN; i++) { const x = end * i / GN, t = turn(x) + d, h = 0.03 + x / 600; put(from + x, t - h, OPEN, go * 0.8); put(from + x, t + h, OPEN, go * 0.8); }
+    for (let i = 0; i < BARS; i++) { const s = from + len * (0.12 + 0.86 * i / BARS), deep = 0.35 + (s - game.s) * 0.02; for (const x of [0, deep]) for (const d of [-0.8, 0.8]) put(Math.min(rear, s + x), w.d + d, red, 0.9 * beat); }
+    for (let i = 0; i < TURNS; i++) { const x = end * ((i + (1 - (game.s / 5) % 1)) / TURNS), on = x < end - 2 ? go * clamp01(x / 3) : 0, g = 1 + x / 90; for (const o of [0, 1.1 * g]) for (const d of [-0.48, 0, 0.48]) { const y = x + o + (d ? 0 : 1.1 * g); put(from + y, turn(y) + d, OPEN, on); } }
+    pos.needsUpdate = col.needsUpdate = true; return true;
+  }
   function drawWeave(w, game) {   // the line the bike has picked through the traffic
     const m = gapLines[0], pos = m.geometry.attributes.position, col = m.geometry.attributes.color, tint = INV_COLORS[game.invLevel - 1], span = (w.path.length - 1) * WEAVE.dt; m.visible = true;
     for (let i = 0; i <= GN; i++) {
@@ -212,8 +231,9 @@ export async function loadWorld(scene) {
     pos.needsUpdate = col.needsUpdate = true;
   }
   function updateGaps(game, time, dt) {
+    const warned = drawDanger(game, dt, time);
     if (game.weave) { lane.visible = false; for (const m of gapLines) m.visible = m.userData.beam.visible = false; return drawWeave(game.weave, game); }
-    drawLane(game, dt, game.shots[0]?.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1);
+    drawLane(game, dt, game.shots[0]?.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1); if (warned) lane.visible = false;   // the way out leads to the gap when there is one
     gapLines.forEach((m, n) => {
       const shot = game.shots[n], beam = m.userData.beam; m.visible = !!shot && n > 0; beam.visible = !!shot; if (!shot) return;   // the nearest gap has the arrows instead of a line
       const pos = m.geometry.attributes.position, col = m.geometry.attributes.color, pulse = shot.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1, far = clamp01((shot.s - game.s) / 200), from = Math.min(game.s + 5, shot.s), tint = shot.race ? RACE : OPEN, at = track.at(shot.s, shot.d);
