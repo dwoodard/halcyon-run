@@ -149,9 +149,9 @@ function hud(dt) {
 }
 
 // ---- frame loop: rules in steps of at most 1/120 s, rendered once per frame
-const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
-// shooting a gap: slow motion and a camera high over the bike that looks forward through the gap, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
+const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3(), helmet = new THREE.Vector3(), near3 = new THREE.Vector3();
+// shooting a gap: slow motion and a camera that moves in behind the helmet, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 5, distance: 1.6, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down (normal riding is about 5), metres behind the helmet, real seconds of slow motion, and how fast it moves in and back out. Try others live with ?tune
 let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
@@ -184,8 +184,13 @@ function placeCamera(dt, p) {
     const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
   } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
   else {
-    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, aim = 1 - (1 - z) ** 3, tilt = CLOSE.angle * Math.PI / 180, ahead = 5.8 * Math.cos(tilt), a = T.at(game.s - mix(back, CLOSE.distance * Math.cos(tilt) - ahead, z), mix(camD * 0.94, game.d, z)), b = T.at(game.s + mix(9, ahead, aim), mix(camD * 0.8 + game.d * 0.1, game.d, aim));   // aim leads the move up and trails the move down, so the bike stays in view
-    camPos.set(a.x, a.y + mix(up, CLOSE.distance * Math.sin(tilt), z) + game.z * 0.6 * (1 - z), a.z); camLook.set(b.x, b.y + 0.9 * (1 - z) + game.z * 0.75, b.z); fov = mix(fov, 60, z); roll *= 1 - z;   // rises with the bike but keeps the landing in view
+    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, a = T.at(game.s - back, camD * 0.94), b = T.at(game.s + 9, camD * 0.8 + game.d * 0.1);
+    camPos.set(a.x, a.y + up + game.z * 0.6, a.z); camLook.set(b.x, b.y + 0.9 + game.z * 0.75, b.z);   // rises with the bike but keeps the landing in view
+    if (z > 0.001) {   // the gap: straight in to just behind the helmet, still looking down the road. A little above it, so the helmet does not cover the gap
+      const tilt = CLOSE.angle * Math.PI / 180, far = CLOSE.distance, here = T.at(game.s, game.d), next = T.at(game.s + 10, game.d);
+      bike.leaner.localToWorld(helmet.set(bike.eye.x - 0.15, bike.eye.y, 0)); near3.copy(helmet).addScaledVector(fwd, -far * Math.cos(tilt)); near3.y += far * Math.sin(tilt) + 0.3;
+      camPos.lerp(near3, z); camLook.lerp(near3.add(tmp.set(next.x - here.x, next.y - here.y - 10 * Math.tan(tilt), next.z - here.z)), z); fov = mix(fov, 65, z);
+    }
   }
   shake = Math.max(0, shake - dt * 1.4); const j = (state === "play" ? 0.012 * rush * rush + (game.boosting ? 0.012 : 0) : 0) + shake * 0.22;
   camPos.x += Math.sin(time * 61) * j; camPos.y += Math.sin(time * 47) * j; camPos.z += Math.sin(time * 53) * j;
@@ -225,7 +230,7 @@ try {
   if (params.has("tune")) tune = (await import("./tune.js")).mountTune(CLOSE);
   scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
   if (params.has("bot")) begin("play");
-  window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, get view() { const p = bike.vehicle.position; return { height: camera.position.y - p.y, down: -camera.getWorldDirection(new THREE.Vector3()).y, bikeY: (1 - p.clone().setY(p.y + 0.6).project(camera).y) / 2 }; }, renderer };   // for debugging and screenshots
+  window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, get view() { const h = bike.leaner.localToWorld(bike.eye.clone()); return { toHelmet: camera.position.distanceTo(h), down: -camera.getWorldDirection(new THREE.Vector3()).y, helmetY: (1 - h.project(camera).y) / 2 }; }, renderer };   // for debugging and screenshots
   renderer.setAnimationLoop(frame);
 } catch (e) { console.error(e); $("sub").textContent = `Could not load the game: ${e.message}. Serve this folder over http and open it in the browser.`; $("go").textContent = "Unavailable"; }
 </script>

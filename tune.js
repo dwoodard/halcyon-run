@@ -1,7 +1,7 @@
 // Tuning mode for the gap camera, loaded only by ?tune. The bike rides itself through a gap every few seconds while the sliders change the camera live.
 const SLIDERS = [
-  ["angle", "Angle", 15, 75, 1, "°", "low, looking ahead", "high, looking down"], ["distance", "Distance", 8, 18, 0.5, " m", "close", "far"],
-  ["time", "Slow motion", 0.3, 2.5, 0.1, " s", "short", "long"], ["rise", "Swing up", 2, 20, 0.5, "", "slow", "fast"], ["fall", "Swing down", 1, 12, 0.5, "", "slow", "fast"],
+  ["angle", "Angle", 0, 60, 1, "°", "level", "looking down"], ["distance", "Behind helmet", 0.8, 8, 0.1, " m", "close", "far"],
+  ["time", "Slow motion", 0.3, 2.5, 0.1, " s", "short", "long"], ["rise", "Move in", 2, 20, 0.5, "", "slow", "fast"], ["fall", "Move out", 1, 12, 0.5, "", "slow", "fast"],
 ];
 const PAIRS = [["sedan", "sedan"], ["sedan", "van"], ["truck", "truck"]];
 const CSS = `
