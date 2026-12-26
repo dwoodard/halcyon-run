@@ -52,5 +52,5 @@ test("?tune: the angle slider turns the camera, and the bike stays in view", { s
 test("?tune: the slow motion slider changes how long it lasts, and Reset puts it back", { skip }, async () => {
   const last = async (time) => { await page.until("__run.closeUp.slow === 0 && !__run.game.threading", 5000); await slide("time", time); await page.until("__run.game.threading", 9000); const t = Date.now(); await page.until("!__run.game.threading", 6000); return Date.now() - t; };
   const short = await last(0.4), long = await last(2); assert.ok(long > short * 2, `${short} ms, ${long} ms`);
-  await page.js("[...document.querySelectorAll('#tune button')].at(-1).click()"); assert.equal(await page.js("document.getElementById('tune-time').value + '/' + document.getElementById('tune-angle').value"), "1.6/45"); await sleep(50); assert.deepEqual(page.errors, []);
+  await page.js("[...document.querySelectorAll('#tune button')].at(-1).click()"); assert.equal(await page.js("document.getElementById('tune-time').value + '/' + document.getElementById('tune-angle').value"), "1.2/45"); await sleep(50); assert.deepEqual(page.errors, []);
 });

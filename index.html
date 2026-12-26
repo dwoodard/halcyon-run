@@ -150,7 +150,7 @@ function hud(dt) {
 // ---- frame loop: fixed 120 Hz rules, rendered once per frame
 const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
 // shooting a gap: slow motion and a camera high over the bike that looks forward through the gap, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.6, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
 let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
