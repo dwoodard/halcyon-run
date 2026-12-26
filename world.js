@@ -204,22 +204,32 @@ export async function loadWorld(scene) {
     pos.needsUpdate = col.needsUpdate = true;
   }
   // crash warning: the lane to the car ahead turns orange, then red, and green arrows bend toward the way out
-  const HOT = [1.7, 0.1, 0.05], WARN = [1.4, 0.5, 0.08], BARS = 5, TURNS = 8, escVerts = (GN + 1) * 6 + BARS * 4 + TURNS * 6, escGeo = new THREE.BufferGeometry(), escIdx = [];
-  for (let r = 0; r < 3; r++) for (let i = 0; i < GN; i++) { const a = (r * (GN + 1) + i) * 2; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  for (let i = 0; i < BARS; i++) { const a = (GN + 1) * 6 + i * 4; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  for (let i = 0; i < TURNS; i++) { const a = (GN + 1) * 6 + BARS * 4 + i * 6; escIdx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }
+  const HOT = [1.7, 0.1, 0.05], WARN = [1.4, 0.5, 0.08], BARS = 5, TURNS = 8, escVerts = (GN + 1) * 2 + BARS * 4, escGeo = new THREE.BufferGeometry(), escIdx = [];
+  for (let i = 0; i < GN; i++) { const a = i * 2; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < BARS; i++) { const a = (GN + 1) * 2 + i * 4; escIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   escGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(escVerts * 3), 3)); escGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(escVerts * 3), 3)); escGeo.setIndex(escIdx);
-  const escape = new THREE.Mesh(escGeo, gapMat); escape.frustumCulled = false; escape.visible = false; scene.add(escape); let outD = 0, outCar = null;
+  const escape = new THREE.Mesh(escGeo, gapMat); escape.frustumCulled = false; escape.visible = false; escape.renderOrder = 1; scene.add(escape); let outD = 0, outCar = null;
+  // the way out is painted over the red, not added to it as light: red and green light together turn white. A dark strip under the arrows keeps the red out
+  const GO = [0.02, 0.95, 0.42], DARK = [0.004, 0.012, 0.012], wayVerts = (GN + 1) * 6 + TURNS * 6, wayGeo = new THREE.BufferGeometry(), wayIdx = [];
+  for (let r = 0; r < 3; r++) for (let i = 0; i < GN; i++) { const a = (r * (GN + 1) + i) * 2; wayIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < TURNS; i++) { const a = (GN + 1) * 6 + i * 6; wayIdx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }
+  wayGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(wayVerts * 3), 3)); wayGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(wayVerts * 4), 4)); wayGeo.setIndex(wayIdx);
+  const way = new THREE.Mesh(wayGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); way.frustumCulled = false; way.visible = false; way.renderOrder = 2; scene.add(way);
   function drawDanger(game, dt, time) {
-    const w = game.danger, from = game.s + 3, rear = w ? w.car.s - KINDS[w.car.kind].hl : 0, len = rear - from; escape.visible = !!w && game.time - w.since > 0.08 && len > 0.5; if (!escape.visible) { outCar = null; return false; }
+    const w = game.danger, from = game.s + 3, rear = w ? w.car.s - KINDS[w.car.kind].hl : 0, len = rear - from; escape.visible = !!w && game.time - w.since > 0.08 && len > 0.5; way.visible = escape.visible && w.out !== null; if (!escape.visible) { outCar = null; return false; }
     if (outCar !== w.car) { outCar = w.car; outD = w.out ?? game.d; } else if (w.out !== null) outD += (w.out - outD) * Math.min(1, dt * 12);
-    const pos = escGeo.attributes.position, col = escGeo.attributes.color, red = w.hot ? HOT : WARN, beat = w.hot ? 0.8 + 0.2 * Math.sin(time * 26) : 1, go = w.out === null ? 0 : w.hot ? 1 : 0.55, end = len + 12; let v = 0;
+    const pos = escGeo.attributes.position, col = escGeo.attributes.color, red = w.hot ? HOT : WARN, beat = w.hot ? 0.8 + 0.2 * Math.sin(time * 26) : 1, go = w.hot ? 1 : 0.7, end = len + 12; let v = 0;
     const put = (s, d, c, f) => { const p = track.at(s, d); pos.setXYZ(v, p.x, p.y + 0.05, p.z); col.setXYZ(v++, c[0] * f, c[1] * f, c[2] * f); };
     const turn = (x) => { const u = clamp01(x / Math.max(6, len)), k = u * u * (3 - 2 * u); return game.d + (outD - game.d) * k; };   // clear of the lane by the time the car is there
     for (let i = 0; i <= GN; i++) for (const d of [-0.8, 0.8]) put(from + len * i / GN, w.d + d, red, (w.hot ? 0.4 : 0.14) * beat);
-    for (const d of [-0.62, 0.62]) for (let i = 0; i <= GN; i++) { const x = end * i / GN, t = turn(x) + d, h = 0.03 + x / 600; put(from + x, t - h, OPEN, go * 0.8); put(from + x, t + h, OPEN, go * 0.8); }
     for (let i = 0; i < BARS; i++) { const s = from + len * (0.12 + 0.86 * i / BARS), deep = 0.35 + (s - game.s) * 0.02; for (const x of [0, deep]) for (const d of [-0.8, 0.8]) put(Math.min(rear, s + x), w.d + d, red, 0.9 * beat); }
-    for (let i = 0; i < TURNS; i++) { const x = end * ((i + (1 - (game.s / 5) % 1)) / TURNS), on = x < end - 2 ? go * clamp01(x / 3) : 0, g = 1 + x / 90; for (const o of [0, 1.1 * g]) for (const d of [-0.48, 0, 0.48]) { const y = x + o + (d ? 0 : 1.1 * g); put(from + y, turn(y) + d, OPEN, on); } }
+    if (way.visible) {
+      const at = wayGeo.attributes.position, tint = wayGeo.attributes.color; let n = 0; const paint = (s, d, c, a) => { const p = track.at(s, d); at.setXYZ(n, p.x, p.y + 0.06, p.z); tint.setXYZW(n++, c[0], c[1], c[2], a); };
+      const fade = (x) => clamp01((end - x) / 8);   // the far end melts into the road
+      for (const [side, half, c, a] of [[0, 0.7, DARK, 0.85], [-0.7, 0.05, GO, 1], [0.7, 0.05, GO, 1]]) for (let i = 0; i <= GN; i++) { const x = end * i / GN, d = turn(x) + side, h = half + (side ? x / 500 : 0); paint(from + x, d - h, c, a * go * fade(x)); paint(from + x, d + h, c, a * go * fade(x)); }
+      for (let i = 0; i < TURNS; i++) { const x = end * ((i + (1 - (game.s / 5) % 1)) / TURNS), g = 1.25 + x / 70, a = go * clamp01(x / 2) * fade(x + 2); for (const o of [0, 1.3 * g]) for (const d of [-0.56, 0, 0.56]) { const y = x + o + (d ? 0 : 1.1 * g); paint(from + y, turn(y) + d, GO, a); } }
+      at.needsUpdate = tint.needsUpdate = true;
+    }
     pos.needsUpdate = col.needsUpdate = true; return true;
   }
   function drawWeave(w, game) {   // the line the bike has picked through the traffic
