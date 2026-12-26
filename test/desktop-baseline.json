@@ -87,7 +87,7 @@
    "height": "12px"
   }
  },
- "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
+ "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanWGo invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer. A crash loses themSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
   "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",
@@ -183,6 +183,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "KeyW": {
@@ -191,6 +192,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": true,
    "roll": 0
   },
   "ArrowUp": {
@@ -199,6 +201,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "KeyS": {
@@ -207,6 +210,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "ArrowDown": {
@@ -215,6 +219,7 @@
    "brake": true,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "KeyA": {
@@ -223,6 +228,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": -1
   },
   "ArrowLeft": {
@@ -231,6 +237,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "KeyD": {
@@ -239,6 +246,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 1
   },
   "ArrowRight": {
@@ -247,6 +255,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "ShiftLeft": {
@@ -255,6 +264,7 @@
    "brake": false,
    "boost": true,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "ShiftRight": {
@@ -263,6 +273,7 @@
    "brake": false,
    "boost": true,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "Space": {
@@ -271,6 +282,7 @@
    "brake": false,
    "boost": false,
    "jump": true,
+   "burst": false,
    "roll": 0
   },
   "KeyQ": {
@@ -279,6 +291,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   },
   "KeyE": {
@@ -287,6 +300,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
+   "burst": false,
    "roll": 0
   }
  },

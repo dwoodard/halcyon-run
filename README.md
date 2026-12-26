@@ -18,6 +18,7 @@ python3 -m http.server 8000
 | ← / → | Lean |
 | Shift | Boost, and faster barrel rolls |
 | Space | Hold and let go to jump |
+| W | Go invincible, once a level is stored |
 | In the air | ← → spin, ↑ ↓ flip, A D barrel roll |
 | A / D | Tap for a wheelie or stoppie, balance with ↑ ↓ |
 | Rail grind | Jump near the guard rail, balance with ← →, Space to jump off |
@@ -29,9 +30,9 @@ Arrows on the road lead to a gap between two cars. They light up as you line up,
 
 If you are about to hit a car, its lane turns orange, then red, and a white arrow swerves toward the way out. Follow it until the red is gone. Green arrows only ever mean a gap.
 
-Tricks also fill the invincibility bar. When it is full, nothing can crash you and your boost speed doubles. Keep boosting to hold it. Do more tricks with boost held to reach levels 2 and 3, and each one doubles your speed again. Level 3 lasts 3 seconds, then you start over.
+Gaps and tricks also fill the invincibility bar. Each full bar is stored as a level, up to three. Tap W to spend everything you have stored: level 1 lasts 4 seconds, level 2 lasts 6 and level 3 lasts 8, and each is faster than the one before. You do not have to hold anything. Crash first and you lose what you stored.
 
-While you boost invincible, the bike weaves through traffic by itself and takes every gap it can. The arrows only nudge it to one side. It still smashes any car it cannot avoid.
+During the burst nothing can crash you, and the bike weaves through traffic by itself and takes every gap it can. The arrows only nudge it to one side. It still smashes any car it cannot avoid.
 
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 

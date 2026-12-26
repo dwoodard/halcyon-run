@@ -17,10 +17,10 @@ const CSS = `
   .halo.play #bars { opacity: calc(1 - var(--zoom, 0)); transition: none; }
   .halo #bars .lab { position: absolute; top: calc(var(--hy) + var(--hr) * .82); white-space: nowrap; font-size: 13px; font-weight: 700; }
   .halo #bars .lab:not(#invLab) { right: calc(var(--hr) * .77 - var(--hx)); color: var(--neon); } .halo #invLab { left: calc(var(--hx) + var(--hr) * .77); gap: 8px; align-items: center; color: var(--gold); }
-  .halo #bars #pips { margin: 0; } .halo #bars.on #pips, .halo #bars.dying #pips { display: flex; }
+  .halo #bars #pips { margin: 0; } .halo #bars:is(.on, .dying, .ready) #pips { display: flex; }
   #arcs { position: absolute; left: var(--hx); top: var(--hy); width: 1px; height: 1px; overflow: visible; } #arcs path { fill: none; stroke-width: 7.5; }
   #arcs .bed { stroke: #05070d99; stroke-width: 11.5; } #arcs .line { stroke: #ffffff2e; } #arcs .soft { stroke-width: 17; opacity: .22; }
-  #arcs .boost { stroke: var(--neon); } #arcs .inv { stroke: var(--gold); } #bars.on #arcs .inv, #bars.dying #arcs .inv { stroke: var(--lv); stroke-width: 10; } #bars.on #arcs .inv.soft { stroke-width: 26; opacity: .35; }
+  #arcs .boost { stroke: var(--neon); } #arcs .inv { stroke: var(--gold); } #bars:is(.on, .dying, .ready) #arcs .inv { stroke: var(--lv); stroke-width: 10; } #bars.on #arcs .inv.soft { stroke-width: 26; opacity: .35; }
   #arcs .top { stroke: var(--mint); stroke-width: 4; opacity: 0; }
   #lock { left: 0; top: 0; color: var(--mint); font-size: 22px; font-weight: 800; font-style: italic; transition: none; } #lock.race { color: var(--gold); }
   #lock::before, #lock::after { content: ""; position: absolute; top: 0; bottom: 0; width: 12px; border: 4px solid; } #lock::before { left: 0; border-right: 0; } #lock::after { right: 0; border-left: 0; }

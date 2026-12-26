@@ -34,6 +34,7 @@ export function createAudio() {
     land: (e) => { hiss(500, 90, 0.3, 1); (e.sketchy ? [330, 311] : [523, 784, 1175]).forEach((f, i) => tone("triangle", f, f * 1.01, 0.3, 0.24, i * 0.07)); }, bounce: () => tone("sine", 150, 520, 0.3, 0.4),
     grind: (e) => { hiss(4200, 2600, 0.6, 0.8, e.side); tone("square", 900, 420, 0.25, 0.06); },
     bank: (e) => { const n = Math.min(6, 2 + e.mult); for (let i = 0; i < n; i++) tone("triangle", 440 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12), 440 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12) * 1.005, 0.35, 0.2, i * 0.06); },
+    stored: (e) => [659, 988].forEach((f, i) => tone("triangle", f * 2 ** ((e.level - 1) / 6), f * 2 ** ((e.level - 1) / 6) * 1.01, 0.3, 0.24, i * 0.08)), empty: () => tone("square", 150, 110, 0.12, 0.08),
     invincible: (e) => [392, 523, 659, 784, 1047, 1319].map((f) => f * 2 ** ((e.level - 1) / 4)).forEach((f, i) => tone("sawtooth", f, f * 1.01, 0.4, 0.12, i * 0.05)), fade: () => tone("triangle", 520, 130, 0.5, 0.25),
     smash: (e) => { hiss(1400, 120, 0.5, 1.3, e.side); tone("square", 190, 50, 0.25, 0.25); },
     boost: () => { tone("sawtooth", 180, 900, 0.5, 0.14); hiss(400, 3000, 0.6, 0.4); }, sector: () => [523, 659, 784, 1047].forEach((f, i) => tone("triangle", f, f * 1.005, 0.35, 0.22, i * 0.09)),
