@@ -71,6 +71,12 @@ test("screenshots", { skip: skip || !process.env.SHOTS }, async () => {
   await size(844, 390); await start(); await save("menu-gone"); await tap("t-q"); await sleep(700); await down(1, 180, 230); await move(1, 200, 215); await press(2, "t-boost"); await sleep(250); await save("wheelie"); await up(1); await up(2);
   await tap("t-pause"); await sleep(400); await save("pause"); await page.open(); await sleep(500); await save("title"); await size(390, 844); await sleep(400); await save("portrait");
 });
+test("the picture always fills the screen, even when the page grows without telling", { skip }, async () => {
+  const gap = () => page.js("(()=>{const c=__run.renderer.domElement.getBoundingClientRect(),d=document.getElementById('touch').getBoundingClientRect();return [c.left-d.left,c.top-d.top,d.right-c.right,d.bottom-c.bottom].map(Math.round)})()");
+  await size(844, 390); await start();
+  await page.js("__run.renderer.setSize(innerWidth - 47, innerHeight - 20); 0"); await sleep(120); assert.deepEqual(await gap(), [0, 0, 0, 0]);
+  await size(740, 320); await sleep(250); assert.deepEqual(await gap(), [0, 0, 0, 0]); await size(844, 390); await sleep(250); assert.deepEqual(await gap(), [0, 0, 0, 0]);
+});
 test("sound plays with the silent switch on, and a touch brings it back after a call", { skip }, async () => {
   const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});window.__ctx=[];const A=AudioContext;window.AudioContext=class extends A{constructor(){super();__ctx.push(this)}}" });
   await size(844, 390); await start(); assert.equal(await page.js("navigator.audioSession.type"), "playback"); assert.equal(await page.js("__ctx.length + __ctx[0].state"), "1running");
