@@ -9,7 +9,7 @@ export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
-export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_CATCH = 1.4;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -294,10 +294,11 @@ export class Game {
   partner(c) {   // the car on the other side of the bike, if it is alongside c and not passed yet
     return this.cars.find((o) => o.ahead && !o.gone && Math.abs(o.lane - c.lane) === 1 && Math.abs(o.s - c.s) < KINDS[o.kind].hl + KINDS[c.kind].hl && this.between(c, o));
   }
-  gapPull(push) {   // light help toward the middle of a gap the rider is lined up with and not steering; null when there is none
+  gapPull(push) {   // light help onto the glowing line: reach it anywhere along its length, let go of the steering, and the bike settles on it. Null when there is none
     if (this.steer || this.crashT > 0) return null;
-    const g = this.shots.find((g) => !g.race && g.s - this.s < Math.max(45, this.v - g.a.v) && Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : 1));   // narrow beside a ramp truck, which has its own pull
-    return g ? (g.d - this.d) * 2.5 + push : null;
+    const g = this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : GAP_CATCH)); if (!g) return null;   // narrow beside a ramp truck, which has its own pull
+    const near = clamp(1 - (g.s - this.s) / Math.max(1, this.v - g.a.v) / 2, 0, 1);   // 0 far away, rising to 1 over the last two seconds
+    return (g.d - this.d) * (1.5 + 1.5 * near) + push;
   }
   passClose(c, across) {   // the bike has just gone past the middle of c
     const q = this.squeeze;

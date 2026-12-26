@@ -62,6 +62,17 @@ test("the bike eases into a gap it is lined up with, but steering always wins", 
   const go = (input) => { const g = empty(); g.v = 60; g.d = 0.8; g.cars = pair({ s: 45 }, { s: 49 }); run(g, { gas: true, ...input }, 0.9); return g; };
   assert.ok(Math.abs(go({}).d) < 0.3); assert.ok(go({ steer: 1 }).d > 2);
 });
+test("reaching the glowing line far from the gap is enough: let go and the bike settles on it, gold or green", () => {
+  for (const [lead, boost, race] of [[9, 0, false], [4, 100, true]]) for (const side of [-1, 1]) {
+    const g = empty(); g.v = 60; g.d = side * 1.2; g.boost = boost; g.cars = pair({ s: 100 }, { s: 100 + lead }); run(g, { gas: true }, 0.1); assert.equal(g.shots[0].race, race);
+    run(g, { gas: true }, 1.2); assert.ok(g.cars[0].s - g.s > 45, "still far away"); assert.ok(Math.abs(g.d) < 0.4, `d ${g.d}`);
+  }
+});
+test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
+  const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
+  assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
+  const r = empty(); r.v = 60; r.d = laneD(1) + 0.9; r.cars = pair({ kind: "ramp", s: 45 }, { s: 49 }); const ev = []; run(r, { gas: true }, 2, () => ev.push(...r.drain())); assert.equal(r.crashes, 0); assert.ok(ev.some((e) => e.type === "launch" && e.ramp));
+});
 test("traffic behind brakes for a stopped bike", () => {
   const g = empty(); g.v = 0; g.s = 100; g.cars = [car({ s: 20 })]; run(g, { brake: true }, 8); assert.equal(g.crashes, 0);
 });
