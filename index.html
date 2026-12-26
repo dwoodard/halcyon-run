@@ -61,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>A D spin · W S flip · Q E barrel roll (hold Shift to roll faster)</dd><dt>Tap Q or E</dt><dd>Wheelie or stoppie: links tricks, balance with W S</dd><dt>Hop onto a rail</dt><dd>Grind: balance with A D, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑</dt><dd>Throttle</dd><dt>↓</dt><dd>Brake</dd><dt>← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -104,7 +104,7 @@ Top speed ${Math.round(game.topSpeed * 3.6)} km/h`;
 addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
 
-const KEY = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyQ: "rollL", KeyE: "rollR" };
+const KEY = { ArrowUp: "gas", ArrowDown: "brake", ArrowLeft: "left", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyA: "rollL", KeyD: "rollR" };
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); }

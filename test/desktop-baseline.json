@@ -87,7 +87,7 @@
    "height": "12px"
   }
  },
- "help": "W / ↑ThrottleS / ↓BrakeA D / ← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the airA D spin · W S flip · Q E barrel roll (hold Shift to roll faster)Tap Q or EWheelie or stoppie: links tricks, balance with W SHop onto a railGrind: balance with A D, Space to jump offC · M · PCamera · mute · pause",
+ "help": "↑Throttle↓Brake← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
   "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
@@ -187,7 +187,7 @@
   },
   "KeyW": {
    "steer": 0,
-   "gas": true,
+   "gas": false,
    "brake": false,
    "boost": false,
    "jump": false,
@@ -204,7 +204,7 @@
   "KeyS": {
    "steer": 0,
    "gas": false,
-   "brake": true,
+   "brake": false,
    "boost": false,
    "jump": false,
    "roll": 0
@@ -218,12 +218,12 @@
    "roll": 0
   },
   "KeyA": {
-   "steer": -1,
+   "steer": 0,
    "gas": false,
    "brake": false,
    "boost": false,
    "jump": false,
-   "roll": 0
+   "roll": -1
   },
   "ArrowLeft": {
    "steer": -1,
@@ -234,12 +234,12 @@
    "roll": 0
   },
   "KeyD": {
-   "steer": 1,
+   "steer": 0,
    "gas": false,
    "brake": false,
    "boost": false,
    "jump": false,
-   "roll": 0
+   "roll": 1
   },
   "ArrowRight": {
    "steer": 1,
@@ -279,7 +279,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "roll": -1
+   "roll": 0
   },
   "KeyE": {
    "steer": 0,
@@ -287,7 +287,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "roll": 1
+   "roll": 0
   }
  },
  "pause": {
