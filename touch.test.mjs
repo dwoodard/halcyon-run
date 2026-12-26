@@ -38,3 +38,6 @@ test("played: the trick buttons barrel roll in the air, and boost makes it faste
   const turned = (o) => { const g = empty(); g.boost = 100; run(g, {}, 0.05); g.launch(8, false); run(g, o, 0.3); return g.roll; };
   assert.ok(turned({ q: true }) < -1.5); assert.ok(turned({ e: true }) > 1.5); assert.ok(turned({ e: true, boost: true }) > turned({ e: true }) * 2);
 });
+test("played: the jump button jumps, and pressed again in the air it brakes", () => {
+  const g = empty(); run(g, { jump: true }, 0.4); run(g, {}, 0.1); assert.equal(g.air, true); assert.equal(g.v > 55, true); run(g, { jump: true }, 0.4); assert.ok(g.braking && g.v < 45, `v ${g.v}`);
+});

@@ -62,7 +62,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Quick ↓ ↑</dt><dd>Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster) · Space to dodge a car, hold it to brake</dd><dt>Quick ↓ ↑</dt><dd>Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -179,6 +179,7 @@ function events() {
     if (e.type === "empty") $("invLab").animate([0, -6, 6, -4, 4, 0].map((x) => ({ translate: `${x}px` })), 260);
     if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
     if (e.type === "wobble") { toast("Sketchy"); shake = Math.max(shake, 0.25); }
+    if (e.type === "dodge") toast("Dodge");
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);
     if (e.type === "sector") toast(`Sector ${e.sector}`);
@@ -222,7 +223,7 @@ function frame() {
     bike.vehicle.position.set(p.x, p.y + game.z, p.z); bike.vehicle.rotation.set(0, p.h - Math.atan2(game.vd, Math.max(game.v, 8)) * 0.8, Math.atan(p.slope));
     bike.vehicle.visible = game.safeT <= 0 || game.time < 2.1 || Math.floor(time * 12) % 2 === 0;   // blink while protected after a crash
     fwd.set(Math.cos(p.h), 0, -Math.sin(p.h));
-    bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
+    bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake || game.braking, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
     placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom, real);

@@ -133,6 +133,33 @@ test("riding the lit road to a gap fills boost a little, and only while on it", 
   assert.equal(ride(laneD(3)).boost, 20); assert.equal(ride(0, 0, []).boost, 20);
   const full = empty(); full.v = 60; full.d = 0; full.boost = 99; full.cars = pair({ s: 100 }, { s: 109 }); run(full, { gas: true }, 1); assert.equal(full.boost, 100);
 });
+test("boosting on the lit road to a gap uses no boost and still fills a little; off it, boost drains", () => {
+  const ride = (d, tank, cars = pair({ s: 100 }, { s: 109 })) => { const g = empty(); g.v = 60; g.d = d; g.boost = tank; g.cars = cars; run(g, { gas: true }, 0.05); const from = g.boost, lit = g.filling; let low = from; run(g, { gas: true, boost: true }, 1, (x) => { low = Math.min(low, x.boost); }); return { g, lit, low, from, up: g.boost - from }; };
+  for (const [tank, cars] of [[15], [50], [50, pair({ s: 120 }, { s: 124, v: 28 })]]) { const on = ride(0, tank, cars);   // the last pair is only made by boosting all the way, on more than the tank holds
+    assert.ok(on.lit && on.g.filling && on.g.boosting, `tank ${tank}`); assert.equal(on.low >= on.from, true); assert.ok(on.up > 6 && on.up < 10, `up ${on.up}`); assert.equal(on.g.gapsShot, 0); }
+  assert.ok(ride(laneD(3), 50).up < -20); assert.ok(ride(0, 50, []).up < -20);
+});
+test("holding jump in the air saves a jump that would hit a car", () => {
+  const go = (jump) => { const g = empty(); g.v = 72; g.d = laneD(1); g.cars = [car({ s: g.s + 60 })]; g.launch(6.2, false); let t = 0; run(g, () => ({ jump: jump && (t += DT) > 0.4 }), 4); return g; };
+  assert.equal(go(false).crashes, 1); const g = go(true); assert.equal(g.crashes, 0);
+});
+test("a tap of jump in the air dodges to a clear spot only when a car is in the way, and boxed in it leaves the brake to do it", () => {
+  const go = (cars, tap = true) => { const g = empty(); g.v = 72; g.d = laneD(1); g.cars = cars; g.launch(6.2, false); let i = 0; run(g, () => ({ jump: tap && i++ >= 24 && i < 30 }), 1.7); return { g, dodged: g.drain().filter((e) => e.type === "dodge").length }; };
+  const ahead = (lane, id, o = {}) => car({ id, lane, to: lane, d: laneD(lane), s: 60, ...o });
+  assert.equal(go([ahead(1, 1)], false).g.crashes, 1);
+  const one = go([ahead(1, 1)]); assert.equal(one.dodged, 1); assert.equal(one.g.crashes, 0); assert.ok(Math.abs(one.g.d - laneD(1)) > 1);
+  const row = go([ahead(1, 1), ahead(2, 2), ahead(3, 3)]); assert.equal(row.dodged, 1); assert.equal(row.g.crashes, 0);   // the gap between two cars counts as clear
+  const clear = go([ahead(3, 1)]); assert.equal(clear.dodged, 0); assert.ok(Math.abs(clear.g.d - laneD(1)) < 0.5);
+  const wall = empty(); wall.v = 72; wall.d = laneD(1); wall.cars = [0, 1, 2, 3].map((l) => ahead(l, l + 1, { kind: "truck", s: 75 })); wall.launch(6.2, false); let t = 0; run(wall, () => ({ jump: (t += DT) > 0.2 }), 2.5); assert.equal(wall.crashes, 0);
+});
+test("the air brake holds after landing until it is let go, without loading a jump, and a press from before take-off does not count", () => {
+  const g = empty(); g.v = 72; g.boost = 100; g.launch(6.2, false); run(g, { jump: true, boost: true }, 0.5); assert.ok(g.air && g.braking && !g.boosting); assert.ok(g.v < 50, `v ${g.v}`); assert.equal(g.boost, 100);
+  run(g, { jump: true }, 4); assert.equal(g.air, false); assert.equal(g.v, 0); assert.equal(g.charge, 0); run(g, { gas: true }, 0.5); assert.ok(!g.air && !g.braking && g.v > 3);
+  run(g, { gas: true, jump: true }, 0.3); assert.ok(g.charge > 0); run(g, { gas: true }, 0.05); assert.equal(g.air, true);
+  const h = empty(); h.v = 60; h.step({ jump: true }, DT); h.launch(8, true); const v = h.v; run(h, { jump: true }, 0.5); assert.equal(h.v, v);
+  const slow = empty(); slow.v = 12; slow.launch(6.2, false); run(slow, { jump: true }, 0.5); assert.equal(slow.v, 12);
+  const inv = empty(); inv.v = 60; inv.stored = 1; inv.step({ burst: true }, DT); inv.launch(6.2, false); run(inv, { jump: true }, 0.5); assert.ok(inv.invOn && inv.v >= 60);
+});
 test("a quick down-up is a wheelie, a quick up-down a stoppie, and slow or repeated presses are neither", () => {
   const play = (...presses) => { const f = new Flick(); return presses.map(([dir, ms]) => f.press(dir, ms)); };
   assert.deepEqual(play([-1, 0], [1, 120]), [0, 1]); assert.deepEqual(play([1, 0], [-1, 120]), [0, -1]); assert.deepEqual(play([-1, 0], [1, FLICK + 40]), [0, 0]); assert.deepEqual(play([1, 0], [1, 100]), [0, 0]);
@@ -285,9 +312,13 @@ test("the roll keys still start a wheelie and a stoppie on the ground, but not w
 const straight = (g) => { g.planWeave = () => null; return g; };   // without the weave, to test what a hit does
 const tap = (g, input = {}) => { g.step({ ...input, burst: true }, DT); g.step(input, DT); return g; };
 const charged = (level = 1) => { const g = empty(); g.v = 60; g.boost = 0; g.stored = level; return tap(g, { gas: true }); };   // a burst that has just started
-test("trick points fill the bar, full bars are stored up to three, and nothing starts by itself", () => {
-  const g = empty(); g.earnInv(INV_POINTS / 2); assert.deepEqual([g.inv, g.stored, g.invOn], [0.5, 0, false]); g.earnInv(INV_POINTS); assert.deepEqual([g.inv, g.stored, g.invOn], [0.5, 1, false]);
-  g.earnInv(INV_POINTS * 5); assert.deepEqual([g.inv, g.stored], [1, INV_LEVELS]); assert.deepEqual(g.drain().filter((e) => e.type === "stored").map((e) => e.level), [1, 2, 3]); run(g, { gas: true, boost: true }, 3); assert.equal(g.invOn, false);
+test("trick points fill the bar, each level costs more than the one before, and nothing starts by itself", () => {
+  const [one, two, three] = INV_POINTS, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`); assert.ok(two > one * 2 && three > two * 2);
+  const g = empty(); g.earnInv(one / 2); near(g.inv, 0.5); assert.equal(g.stored, 0); g.earnInv(one / 2 + two / 4); assert.equal(g.stored, 1); near(g.inv, 0.25); g.earnInv(two * 0.75); assert.equal(g.stored, 2); near(g.inv, 0);
+  g.earnInv(three * 5); assert.deepEqual([g.inv, g.stored], [1, INV_LEVELS]); assert.deepEqual(g.drain().filter((e) => e.type === "stored").map((e) => e.level), [1, 2, 3]); run(g, { gas: true, boost: true }, 3); assert.equal(g.invOn, false);
+});
+test("one long wheelie does not fill the levels", () => {
+  const g = empty(); g.v = 50; g.startBalance("Wheelie"); run(g, (x) => { x.bal = 0; x.d = 0; return {}; }, 60); assert.equal(g.manual, "Wheelie"); assert.ok(g.stored <= 1, `stored ${g.stored}`); assert.ok(g.inv > 0);
 });
 test("one tap spends everything stored; each level is faster and lasts longer, with no key held and no boost used", () => {
   for (let level = 1; level <= INV_LEVELS; level++) {
@@ -296,7 +327,7 @@ test("one tap spends everything stored; each level is faster and lasts longer, w
   }
 });
 test("tricks in a burst cannot stretch it, the part of a bar left over is kept, and a tap with nothing stored does nothing", () => {
-  const g = empty(); g.v = 60; g.earnInv(INV_POINTS * 1.4); tap(g); for (let t = 0; t < INV_TIMES[0] + 0.1 && g.invOn; t += DT) { g.earnInv(INV_POINTS); g.step({}, DT); } assert.equal(g.invOn, false); assert.equal(g.stored, 0); assert.ok(Math.abs(g.inv - 0.4) < 1e-9);
+  const g = empty(); g.v = 60; g.stored = 1; g.inv = 0.4; tap(g); for (let t = 0; t < INV_TIMES[0] + 0.1 && g.invOn; t += DT) { g.earnInv(INV_POINTS[2]); g.step({}, DT); } assert.equal(g.invOn, false); assert.equal(g.stored, 0); assert.ok(Math.abs(g.inv - 0.4) < 1e-9);
   g.drain(); tap(g); assert.equal(g.invOn, false); assert.deepEqual(g.drain().map((e) => e.type), ["empty"]);
 });
 test("a tap in the air waits for the landing, and a crash loses everything stored", () => {

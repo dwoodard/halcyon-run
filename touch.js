@@ -53,7 +53,7 @@ export function mountTouch(hooks) {
   const pauseB = icon("pause", "Pause", "M8 5v14M16 5v14"), camB = icon("cam", "Change camera", "M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7");
   const knob = el("i"), stick = el("div", { id: "t-stick" }, knob), root = el("div", { id: "touch" }, stick, ...Object.values(pad), camB, pauseB);
   document.getElementById("menu").before(root);
-  const help = el("p", { id: "t-help" }); help.innerHTML = "<b>Left thumb</b> leans, and pulls down to brake. In the air it spins and flips. In a wheelie it balances.<br><b>Right thumb</b> jumps, boosts and does tricks. The gold GO button makes you invincible once a level is stored. Hold BOOST in a roll to spin faster. The throttle is automatic.";
+  const help = el("p", { id: "t-help" }); help.innerHTML = "<b>Left thumb</b> leans, and pulls down to brake. In the air it spins and flips. In a wheelie it balances.<br><b>Right thumb</b> jumps, boosts and does tricks. In the air, the jump button dodges a car, and holding it brakes. The gold GO button makes you invincible once a level is stored. Hold BOOST in a roll to spin faster. The throttle is automatic.";
   const mute = el("button", { id: "t-mute", type: "button", textContent: "Mute" }), go = document.getElementById("go"), row = el("div", { id: "t-row" }); go.before(row); row.append(go, mute); row.after(help);
   document.body.append(el("div", { id: "t-turn" }, el("i"), "Turn your phone sideways"));
   mute.onclick = () => { mute.textContent = hooks.mute() ? "Unmute" : "Mute"; };
@@ -85,7 +85,7 @@ export function mountTouch(hooks) {
   return {
     release,
     input(game) {
-      label(pad.q, game.air ? "ROLL LEFT" : "WHEELIE"); label(pad.e, game.air ? "ROLL RIGHT" : "STOPPIE");
+      label(pad.q, game.air ? "ROLL LEFT" : "WHEELIE"); label(pad.e, game.air ? "ROLL RIGHT" : "STOPPIE"); label(pad.jump, game.air || game.airBrake ? "DODGE" : "JUMP");
       pad.burst.classList.toggle("ready", game.stored > 0 && !game.invOn);
       const now = { ...s }; for (const n of tapped) now[n] = true; tapped.clear(); return mapTouch(now, game);
     },
