@@ -25,7 +25,7 @@ const CSS = `
   #lock { left: 0; top: 0; color: var(--mint); font-size: 22px; font-weight: 800; font-style: italic; transition: none; } #lock.race { color: var(--gold); }
   #lock::before, #lock::after { content: ""; position: absolute; top: 0; bottom: 0; width: 12px; border: 4px solid; } #lock::before { left: 0; border-right: 0; } #lock::after { right: 0; border-left: 0; }
   #threat { left: 0; top: 0; border: 3px solid #ff8a3d; border-radius: 4px; background: #ff8a3d22; transition: none; } #threat.hot { border: 4px solid #ff3b30; background: #ff3b3030; box-shadow: 0 0 22px #ff3b30a0; }
-  #safe { left: var(--hx); top: calc(var(--hy) - var(--hr) * 1.2 - 54px); transform: translateX(-50%); padding: 6px 18px; border-radius: 17px; background: var(--mint); color: #05070d; font-size: 18px; font-weight: 800; font-style: italic; text-shadow: none; opacity: 0; } body:not(.play) #safe { visibility: hidden; }
+  #safe { left: var(--hx); top: calc(var(--hy) - var(--hr) * 1.2 - 54px); transform: translateX(-50%); padding: 6px 18px; border-radius: 17px; background: #fff; color: #05070d; font-size: 18px; font-weight: 800; font-style: italic; text-shadow: none; opacity: 0; } body:not(.play) #safe { visibility: hidden; }
   #lock span { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; }
   #shot { inset: 26% 0 auto; display: grid; grid-template-columns: 1fr 150px 1fr; font-size: min(8.4vw, 15vh); line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.02em; white-space: nowrap; }
   #shot b:first-child { text-align: right; } #shot b:last-child { grid-column: 3; color: var(--mint); } #shot, #clear { opacity: 0; } body:not(.play) :is(#shot, #clear) { visibility: hidden; }
@@ -63,7 +63,7 @@ export function mountHalo() {
     threat.classList.toggle("hot", w.hot); threat.style.transform = `translate(${x0 - 8}px, ${y1 - 8}px)`; threat.style.width = `${Math.max(8, x1 - x0 + 10)}px`; threat.style.height = `${Math.max(8, y0 - y1 + 10)}px`;
   }
   return {
-    clear() { const fade = [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }]; for (const el of [safe, closing]) el.animate(fade, 700); },
+    clear() { const fade = [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }]; safe.animate(fade, 700); },
     update(game, camera, bike, riderView, zoom) {
       const W = innerWidth, H = innerHeight; let x = W / 2, y = H * 0.64, r = H * 0.195; camera.updateMatrixWorld();
       if (!riderView) {   // stay on the bike, but never on top of the numbers below it
