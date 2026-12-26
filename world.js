@@ -1,7 +1,7 @@
 // Everything around the bike: road ribbon, kit props, traffic, sky, light trail and sparks. Reads the game, never changes it.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SECTOR, rng, WEAVE } from "./sim.js";
+import { KINDS, SECTOR, rng, WEAVE } from "./sim.js";
 
 const CHUNK = 96, STEP = 4, AHEAD = 6, GROUND = -16;   // chunk count ahead; metres otherwise
 const PALETTES = [   // one per sector: neon, fog and horizon
@@ -181,6 +181,28 @@ export async function loadWorld(scene) {
     const m = new THREE.Mesh(g, gapMat), beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     for (const o of [m, beam]) { o.frustumCulled = false; o.visible = false; scene.add(o); } m.userData.beam = beam; return m;
   });
+  // the road to the nearest gap: arrows between two edge lines, gray while the bike is off line. They light up from the bike outward
+  // as it lines up, and the whole lane glows once it is on line. The arrows are fixed to the gap, so they stream toward the rider
+  const ARROWS = 32, EVERY = 5, OFF = [0.3, 0.32, 0.36], laneVerts = (GN + 1) * 6 + ARROWS * 6, laneGeo = new THREE.BufferGeometry(), laneIdx = [];
+  for (let r = 0; r < 3; r++) for (let i = 0; i < GN; i++) { const a = (r * (GN + 1) + i) * 2; laneIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < ARROWS; i++) { const a = (GN + 1) * 6 + i * 6; laneIdx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }   // tail: left, tip, right; then the same shifted ahead
+  laneGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(laneVerts * 3), 3)); laneGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(laneVerts * 3), 3)); laneGeo.setIndex(laneIdx);
+  const lane = new THREE.Mesh(laneGeo, gapMat); lane.frustumCulled = false; lane.visible = false; scene.add(lane); let laneKey = null, lit = 0, full = 0;
+  function drawLane(game, dt, pulse) {
+    const g = game.shots[0], end = g ? Math.min(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl) : 0, from = game.s + 3, len = end - from; lane.visible = !!g && len > 1; if (!lane.visible) { laneKey = null; return; }
+    if (laneKey !== g.key) { laneKey = g.key; lit = full = 0; }
+    const k = game.aim(g); lit += (k - lit) * Math.min(1, dt * 12); full += ((k === 1 ? 1 : 0) - full) * Math.min(1, dt * 14);
+    const pos = laneGeo.attributes.position, col = laneGeo.attributes.color, tint = g.race ? RACE : OPEN; let v = 0;
+    const put = (s, d, c, f) => { const p = track.at(s, d); pos.setXYZ(v, p.x, p.y + 0.05, p.z); col.setXYZ(v++, c[0] * f, c[1] * f, c[2] * f); };
+    for (const [a, b, glow] of [[-0.62, 0.62, 0], [-0.72, -0.66, 1], [0.66, 0.72, 1]]) for (let i = 0; i <= GN; i++) {   // the glow, then both edges
+      const u = i / GN, s = from + u * len, w = glow ? clamp01((s - game.s) / 150) * 0.12 : 0, f = glow ? 0.35 + 0.65 * full : 0.3 * full * pulse; for (const d of [a - w, b + w]) put(s, g.d + d, glow && lit < 0.35 ? OFF : tint, f);
+    }
+    for (let i = 0; i < ARROWS; i++) {   // counted back from the gap
+      const s = end - 2 - i * EVERY, on = s > from, u = (s - from) / len, bright = on && lit >= 0.12 && u <= (lit > 0.95 ? 1 : lit), grow = 1 + clamp01((s - game.s) / 120) * 1.2, c = bright ? tint : OFF, f = on ? (bright ? 0.9 * pulse : 1) * clamp01((s - from) / 3) : 0;
+      for (const x of [0, 1.1 * grow]) for (const d of [-0.5, 0, 0.5]) put(s + x + (d ? 0 : 1.1 * grow), g.d + d, c, f);
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  }
   function drawWeave(w, game) {   // the line the bike has picked through the traffic
     const m = gapLines[0], pos = m.geometry.attributes.position, col = m.geometry.attributes.color, tint = INV_COLORS[game.invLevel - 1], span = (w.path.length - 1) * WEAVE.dt; m.visible = true;
     for (let i = 0; i <= GN; i++) {
@@ -189,10 +211,11 @@ export async function loadWorld(scene) {
     }
     pos.needsUpdate = col.needsUpdate = true;
   }
-  function updateGaps(game, time) {
-    if (game.weave) { for (const m of gapLines) m.visible = m.userData.beam.visible = false; return drawWeave(game.weave, game); }
+  function updateGaps(game, time, dt) {
+    if (game.weave) { lane.visible = false; for (const m of gapLines) m.visible = m.userData.beam.visible = false; return drawWeave(game.weave, game); }
+    drawLane(game, dt, game.shots[0]?.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1);
     gapLines.forEach((m, n) => {
-      const shot = game.shots[n], beam = m.userData.beam; m.visible = beam.visible = !!shot; if (!shot) return;
+      const shot = game.shots[n], beam = m.userData.beam; m.visible = !!shot && n > 0; beam.visible = !!shot; if (!shot) return;   // the nearest gap has the arrows instead of a line
       const pos = m.geometry.attributes.position, col = m.geometry.attributes.color, pulse = shot.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1, far = clamp01((shot.s - game.s) / 200), from = Math.min(game.s + 5, shot.s), tint = shot.race ? RACE : OPEN, at = track.at(shot.s, shot.d);
       beam.position.set(at.x, at.y, at.z); beam.rotation.y = at.h; beam.scale.set(1, 3 + far * 5, 0.9 + far * 1.6); beam.material.color.setRGB(...tint.map((c) => c * pulse * clamp01((shot.s - game.s) / 30)));   // gone by the time the bike is in the gap
       for (let i = 0; i <= GN; i++) {
@@ -266,7 +289,7 @@ export async function loadWorld(scene) {
     },
     neon: pal.neon,
     update(game, time, dt, camera, bikePos, tailWorld, zoom = 0) {
-      updateRoad(game.s); sync(game, time); updateGaps(game, time); updateWrecks(dt); updateSparks(dt);
+      updateRoad(game.s); sync(game, time); updateGaps(game, time, dt); updateWrecks(dt); updateSparks(dt);
       updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1) * (1 - 0.8 * zoom), game.boosting, track.heading(game.s), game.invLevel);
       const want = PALETTES[(game.sector - 1) % PALETTES.length]; for (const k in pal) pal[k].lerp(want[k], Math.min(1, dt * 1.2));
       for (const m of neonMats) { m.emissive.copy(pal.neon); if (m !== railMat) m.color.copy(pal.neon); }

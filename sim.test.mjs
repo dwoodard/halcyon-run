@@ -99,6 +99,10 @@ test("steering leans on the weave without taking it over, and letting go of the 
 test("a weave always comes to an end, and pays a big score, not an endless one", () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 1); let top = 0; run(g, { gas: true, boost: true }, 45, (x) => { if (x.chain && x.invOn) top = Math.max(top, x.chain.pts * x.chain.mult); }); assert.equal(g.drain().some((e) => e.type === "fade"), true, `seed ${seed}`); assert.ok(top < 250000, `${top}`); }
 });
+test("aim is full only on a line that clears both cars, and drifting off counts against it", () => {
+  const at = (d, vd = 0) => { const g = empty(); g.v = 60; g.d = d; g.cars = pair({ s: 90 }, { s: 98 }); g.step({ gas: true, steer: 0.001 }, DT); g.d = d; g.vd = vd; return g.aim(g.shots[0]); };
+  assert.equal(at(0), 1); assert.equal(at(0.4), 1); assert.ok(at(0.4, 5) < 1); assert.ok(at(0.8) < 1 && at(0.8) > at(1.5) && at(1.5) > at(2.5)); assert.equal(at(5), 0);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
