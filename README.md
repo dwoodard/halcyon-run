@@ -33,6 +33,10 @@ While you boost invincible, the bike weaves through traffic by itself and takes 
 
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 
+## Tuning the gap camera
+
+Add `?tune` to the address and press Ride. The bike rides itself through a gap every few seconds while sliders change the camera angle and speed. "Copy numbers" copies your settings, and `CLOSE` in `index.html` holds the ones the game uses.
+
 ## Tests
 
 ```bash
@@ -46,6 +50,7 @@ The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys
 - `touch.js`: the mobile controls. Desktop never loads it.
 - `halo.js`: the desktop HUD around the bike. Phones never load it.
 
+- `tune.js`: the gap camera sliders, loaded only with `?tune`.
 - `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.
 - `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.
 - `kit.sp`: the city, traffic and ramp models. `./build.sh` rebuilds `kit.glb` and needs the `sculta` command.

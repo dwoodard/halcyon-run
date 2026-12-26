@@ -18,7 +18,7 @@ test("brackets mark a gap with its distance, gold asks for boost, and an empty r
 });
 test("shooting the gap shows the headline, the points and the room on each side", { skip }, async () => {
   await gap(60, 5, 0); await page.until("__run.game.threading"); await page.until("__run.closeUp.zoom > 0.9 && __run.closeUp.slow > 0.9", 1500);
-  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); assert.ok(await page.js("__run.view.height > 5.5 && __run.view.down > 0.4 && __run.view.down < 0.65"), "the camera is high and looks forward");
+  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); assert.ok(await page.js("__run.view.height > 5.5 && __run.view.down > 0.55 && __run.view.down < 0.8"), "the camera is high and looks forward");
   await page.js("(()=>{window.__low=0;const f=()=>{__low=Math.max(__low,__run.view.bikeY);__run.closeUp.zoom>0.02&&requestAnimationFrame(f)};f()})()"); await page.until("+getComputedStyle(document.getElementById('shot')).opacity > 0.9", 2500); assert.equal(await page.js("__run.game.gapsShot"), 1); assert.equal(await page.js("__run.game.threading"), null); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
   await sleep(1200); assert.ok(await page.js("__run.closeUp.zoom < 0.05 && __run.closeUp.slow === 0")); assert.ok(await page.js("__low") < 0.8, `the bike stays in view on the way down, lowest ${await page.js("__low")}`); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
 });
