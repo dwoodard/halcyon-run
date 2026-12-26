@@ -61,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓</dt><dd>Throttle, brake</dd><dt>← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: follow the green arrows out</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -158,6 +158,7 @@ function events() {
     if (state !== "title") audio.play(e);
     const p = bike.vehicle.position;
     if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
+    if (e.type === "clear" && state === "play") halo?.clear();
     if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
     if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
     if (e.type === "squeeze" && state === "play") { closeT = CLOSE.time * 1.4; closeRate = clamp(e.seconds / CLOSE.time, 0.1, 1); }

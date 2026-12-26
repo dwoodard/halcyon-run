@@ -1,7 +1,7 @@
 {
  "title": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -87,10 +87,10 @@
    "height": "12px"
   }
  },
- "help": "↑ ↓Throttle, brake← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itC · M · PCamera · mute · pause",
+ "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: follow the green arrows outC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -292,7 +292,7 @@
  },
  "pause": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#shot DIV#clear MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
