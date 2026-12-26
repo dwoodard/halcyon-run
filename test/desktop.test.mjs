@@ -8,9 +8,10 @@ import { launch, skip, sleep } from "./browser.mjs";
 const FILE = new URL("./desktop-baseline.json", import.meta.url), record = !!process.env.UPDATE_BASELINE, baseline = record ? {} : JSON.parse(readFileSync(FILE, "utf8"));
 const KEYS = ["KeyW", "ArrowUp", "KeyS", "ArrowDown", "KeyA", "ArrowLeft", "KeyD", "ArrowRight", "ShiftLeft", "ShiftRight", "Space", "KeyQ", "KeyE"];
 const same = (name, value) => { if (record) baseline[name] = value; else assert.deepEqual(value, baseline[name], name); };
+// the speed and the bars glide with the bike, so where they are from side to side is checked in halo.test.mjs
 const LAYOUT = `(() => {
   const out = { viewport: document.querySelector("meta[name=viewport]").content, bodyChildren: [...document.body.children].map((e) => e.tagName + (e.id ? "#" + e.id : "")).join(" ") };
-  const anchor = { tl: ["left", "top"], tr: ["right", "top"], br: ["right", "bottom"], bars: ["left", "bottom", "width"], toast: ["top"], chain: ["bottom", "width"], meter: ["width", "height"], menu: ["display", "padding"], title: ["fontSize"], sub: ["fontSize"], go: ["fontSize", "padding"], keys: ["display", "fontSize"], score: ["fontSize"], speed: ["fontSize"], names: ["fontSize"], total: ["fontSize"], sector: ["fontSize"], gate: ["display", "fontSize"], boostBar: ["height"] };
+  const anchor = { tl: ["left", "top"], tr: ["right", "top"], br: ["bottom", "width"], bars: ["bottom", "width"], toast: ["top"], chain: ["bottom", "width"], meter: ["width", "height"], menu: ["display", "padding"], title: ["fontSize"], sub: ["fontSize"], go: ["fontSize", "padding"], keys: ["display", "fontSize"], score: ["fontSize"], speed: ["fontSize"], names: ["fontSize"], total: ["fontSize"], sector: ["fontSize"], gate: ["display", "fontSize"], boostBar: ["height"] };
   for (const [id, props] of Object.entries(anchor)) { const s = getComputedStyle(document.getElementById(id)); out[id] = Object.fromEntries(["display", ...props].map((p) => [p, s[p]])); }
   return out;
 })()`;

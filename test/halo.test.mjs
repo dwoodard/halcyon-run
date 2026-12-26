@@ -47,10 +47,10 @@ test("at every window size the displays are on screen and clear of each other, r
       await page.js(`window.__force=${force};Object.assign(__run.game,{manual:null,grind:0,air:false,z:0,d:0,vd:0});0`); await sleep(550);   // let the camera catch up
       const bad = await page.js(`(() => {
         const box = (id, r = document.getElementById(id).getBoundingClientRect()) => ({ id, l: r.left, t: r.top, r: r.right, b: r.bottom }), out = [], word = (id) => { const g = document.createRange(); g.selectNodeContents(document.getElementById(id)); return box(id, g.getBoundingClientRect()); };
-        const all = [...["score", "sector", "gate", "speed", "invLab", "names", "total"].map(word), box("window")]; if (!document.getElementById("meter").hidden) all.push(box("meter"));
+        const all = [...["score", "sector", "gate", "speed", "names", "total", "wing-boost", "wing-level"].map(word), ...["window", "boostBar", "invBar"].map((id) => box(id))]; if (!document.getElementById("meter").hidden) all.push(box("meter"));
         for (const b of all) if (b.l < 0 || b.t < 0 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) out.push(b.id + " off screen");
         for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 5 && b.t < a.b - 5) out.push(a.id + " overlaps " + b.id); }
-        const s = getComputedStyle(document.documentElement), n = (k) => parseFloat(s.getPropertyValue(k)); if (n("--hy") + n("--hr") > innerHeight - 120 || n("--hx") < n("--hr") || n("--hx") > innerWidth - n("--hr")) out.push("arcs out of place");
+        const s = getComputedStyle(document.documentElement), n = (k) => parseFloat(s.getPropertyValue(k)); if (Math.abs((document.getElementById("br").getBoundingClientRect().left + 110) - n("--cx")) > 1 || n("--hx") < n("--hr") || n("--hx") > innerWidth - n("--hr")) out.push("the wings are off centre");
         return out; })()`);
       assert.deepEqual(bad, [], `${w}x${h} ${pose}`);
     }

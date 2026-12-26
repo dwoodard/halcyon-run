@@ -217,7 +217,7 @@ function frame() {
     bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
-    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom);
+    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom, real);
     audio.update(game.v, cmd.gas, game.boosting, state !== "play");
   } else audio.update(0, false, false, true);
   composer.render();
