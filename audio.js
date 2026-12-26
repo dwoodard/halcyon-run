@@ -2,9 +2,13 @@
 export function createAudio() {
   let ctx = null, master, motorA, motorB, motorGain, windFilter, windGain, noise, muted = false;
   const LEVEL = 0.5;
+  // phones stop the sound for a call, a lock or another app, and only a touch may bring it back
+  function wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); }
+  for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, wake, { capture: true, passive: true });
   function start() {
-    if (ctx) { ctx.resume(); return; }
-    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = muted ? 0 : LEVEL; master.connect(ctx.destination);
+    if (ctx) { wake(); return; }
+    if (navigator.audioSession) navigator.audioSession.type = "playback";   // iPhone: play like a video does, or the silent switch mutes the game
+    ctx = new (window.AudioContext || window.webkitAudioContext)(); wake(); master = ctx.createGain(); master.gain.value = muted ? 0 : LEVEL; master.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     motorGain = ctx.createGain(); motorGain.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; motorGain.connect(lp).connect(master);
     [motorA, motorB] = ["sawtooth", "triangle"].map((type) => { const o = ctx.createOscillator(); o.type = type; o.connect(motorGain); o.start(); return o; });

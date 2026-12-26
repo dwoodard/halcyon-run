@@ -71,5 +71,11 @@ test("screenshots", { skip: skip || !process.env.SHOTS }, async () => {
   await size(844, 390); await start(); await save("menu-gone"); await tap("t-q"); await sleep(700); await down(1, 180, 230); await move(1, 200, 215); await press(2, "t-boost"); await sleep(250); await save("wheelie"); await up(1); await up(2);
   await tap("t-pause"); await sleep(400); await save("pause"); await page.open(); await sleep(500); await save("title"); await size(390, 844); await sleep(400); await save("portrait");
 });
+test("sound plays with the silent switch on, and a touch brings it back after a call", { skip }, async () => {
+  const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});window.__ctx=[];const A=AudioContext;window.AudioContext=class extends A{constructor(){super();__ctx.push(this)}}" });
+  await size(844, 390); await start(); assert.equal(await page.js("navigator.audioSession.type"), "playback"); assert.equal(await page.js("__ctx.length + __ctx[0].state"), "1running");
+  await page.js("__ctx[0].suspend()"); assert.equal(await page.js("__ctx[0].state"), "suspended"); await down(1, 300, 200); await up(1); await page.until("__ctx[0].state === 'running'", 2000);
+  await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+});
 test("a phone never downloads the desktop HUD", { skip }, async () => { assert.ok(!page.requested.some((p) => p.includes("halo"))); assert.equal(await page.js("document.body.classList.contains('halo')"), false); });
 test("no errors", { skip }, () => assert.deepEqual(page.errors, []));
