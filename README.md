@@ -25,7 +25,11 @@ python3 -m http.server 8000
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
+A glowing line between two cars marks a gap you can shoot. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the line and let go, and the bike settles on it. The pull is stronger while you boost. On a clean line, time slows and the camera drops in close while you slip through. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.
+
 Tricks also fill the invincibility bar. When it is full, nothing can crash you and your boost speed doubles. Keep boosting to hold it. Do more tricks with boost held to reach levels 2 and 3, and each one doubles your speed again. Level 3 lasts 3 seconds, then you start over.
+
+While you boost invincible, the bike weaves through traffic by itself and takes every gap it can. The arrows only nudge it to one side. It still smashes any car it cannot avoid.
 
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 
@@ -40,6 +44,7 @@ The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys
 ## Files
 
 - `touch.js`: the mobile controls. Desktop never loads it.
+- `halo.js`: the desktop HUD around the bike. Phones never load it.
 
 - `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.
 - `world.js`, `bike.js`, `audio.js`, `index.html`: rendering, bike and rider, sound, and the game loop.

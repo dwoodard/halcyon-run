@@ -27,6 +27,7 @@ export function createAudio() {
     s.connect(f).connect(g).connect(p).connect(master); s.start(t, Math.random()); s.stop(t + dur);
   }
   const FX = {
+    squeeze: () => { hiss(2600, 180, 1, 1, -1); hiss(2600, 180, 1, 1, 1); }, gap: () => [587, 880, 1175].forEach((f, i) => tone("triangle", f, f * 1.01, 0.35, 0.22, i * 0.06)),
     near: (e) => hiss(1800, 300, 0.4, 0.9, e.side), cell: () => { tone("sine", 660, 670, 0.12, 0.25); tone("sine", 990, 1000, 0.22, 0.25, 0.08); },
     crash: () => { hiss(900, 80, 1.1, 1.6); tone("square", 130, 35, 0.6, 0.35); }, scrape: (e) => hiss(3200, 2200, 0.35, 0.6, e.side),
     launch: (e) => { hiss(300, 2200, e.ramp ? 0.7 : 0.35, 0.7); tone("triangle", 160, e.ramp ? 620 : 380, 0.4, 0.2); }, touch: () => hiss(500, 120, 0.2, 0.7),

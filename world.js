@@ -1,7 +1,7 @@
 // Everything around the bike: road ribbon, kit props, traffic, sky, light trail and sparks. Reads the game, never changes it.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SECTOR, rng } from "./sim.js";
+import { SECTOR, rng, WEAVE } from "./sim.js";
 
 const CHUNK = 96, STEP = 4, AHEAD = 6, GROUND = -16;   // chunk count ahead; metres otherwise
 const PALETTES = [   // one per sector: neon, fog and horizon
@@ -169,6 +169,40 @@ export async function loadWorld(scene) {
     }
   }
 
+  // ---- gaps worth shooting: a glowing line on the road from the bike to the gap, and an upright beam between the two cars that reads from far away
+  const GN = 40, OPEN = [0.25, 1.5, 0.95], RACE = [2.6, 1.35, 0.1];   // segments, colours
+  const gapMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const beamGeo = new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2).translate(0, 0.5, 0), beamMap = canvasTexture(64, 128, (g) => {   // soft at the sides, fading out upward
+    for (let y = 0; y < 128; y++) { const r = g.createLinearGradient(0, 0, 64, 0), v = Math.round(255 * (y / 127) ** 1.3); r.addColorStop(0, "#000"); r.addColorStop(0.5, `rgb(${v},${v},${v})`); r.addColorStop(1, "#000"); g.fillStyle = r; g.fillRect(0, y, 64, 1); }
+  });
+  const gapLines = Array.from({ length: 3 }, () => {
+    const g = new THREE.BufferGeometry(), idx = []; for (let i = 0; i < GN; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((GN + 1) * 6), 3)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array((GN + 1) * 6), 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, gapMat), beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    for (const o of [m, beam]) { o.frustumCulled = false; o.visible = false; scene.add(o); } m.userData.beam = beam; return m;
+  });
+  function drawWeave(w, game) {   // the line the bike has picked through the traffic
+    const m = gapLines[0], pos = m.geometry.attributes.position, col = m.geometry.attributes.color, tint = INV_COLORS[game.invLevel - 1], span = (w.path.length - 1) * WEAVE.dt; m.visible = true;
+    for (let i = 0; i <= GN; i++) {
+      const u = i / GN, t = w.t + 4 / w.v + u * (span - w.t - 4 / w.v), s = w.s + w.v * t, d = game.weaveAt(t), half = 0.14 + u * 0.3, f = 1.5 * (1 - u) ** 0.8;
+      for (const k of [0, 1]) { const p = track.at(s, d + (k ? half : -half)); pos.setXYZ(i * 2 + k, p.x, p.y + 0.05, p.z); col.setXYZ(i * 2 + k, ...tint.map((c) => c * f)); }
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  }
+  function updateGaps(game, time) {
+    if (game.weave) { for (const m of gapLines) m.visible = m.userData.beam.visible = false; return drawWeave(game.weave, game); }
+    gapLines.forEach((m, n) => {
+      const shot = game.shots[n], beam = m.userData.beam; m.visible = beam.visible = !!shot; if (!shot) return;
+      const pos = m.geometry.attributes.position, col = m.geometry.attributes.color, pulse = shot.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1, far = clamp01((shot.s - game.s) / 200), from = Math.min(game.s + 5, shot.s), tint = shot.race ? RACE : OPEN, at = track.at(shot.s, shot.d);
+      beam.position.set(at.x, at.y, at.z); beam.rotation.y = at.h; beam.scale.set(1, 3 + far * 5, 0.9 + far * 1.6); beam.material.color.setRGB(...tint.map((c) => c * pulse * clamp01((shot.s - game.s) / 30)));   // gone by the time the bike is in the gap
+      for (let i = 0; i <= GN; i++) {
+        const u = i / GN, s = from + u * (shot.s + 5 - from), f = (0.3 + 0.7 * u) * pulse, w = 0.12 + clamp01((s - game.s) / 200) * 0.45;   // wider far away, so it still reads
+        for (const k of [0, 1]) { const p = track.at(s, shot.d + (k ? w : -w)); pos.setXYZ(i * 2 + k, p.x, p.y + 0.05, p.z); col.setXYZ(i * 2 + k, ...tint.map((c) => c * f)); }
+      }
+      pos.needsUpdate = col.needsUpdate = true;
+    });
+  }
+
   // ---- sky dome, ground haze, lights
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { fogC: { value: new THREE.Color() }, glow: { value: new THREE.Color() } },
@@ -231,9 +265,9 @@ export async function loadWorld(scene) {
       for (const g of gates.values()) g.removeFromParent(); chunks = new Map(); gates = new Map();
     },
     neon: pal.neon,
-    update(game, time, dt, camera, bikePos, tailWorld) {
-      updateRoad(game.s); sync(game, time); updateWrecks(dt); updateSparks(dt);
-      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1), game.boosting, track.heading(game.s), game.invLevel);
+    update(game, time, dt, camera, bikePos, tailWorld, zoom = 0) {
+      updateRoad(game.s); sync(game, time); updateGaps(game, time); updateWrecks(dt); updateSparks(dt);
+      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1) * (1 - 0.8 * zoom), game.boosting, track.heading(game.s), game.invLevel);
       const want = PALETTES[(game.sector - 1) % PALETTES.length]; for (const k in pal) pal[k].lerp(want[k], Math.min(1, dt * 1.2));
       for (const m of neonMats) { m.emissive.copy(pal.neon); if (m !== railMat) m.color.copy(pal.neon); }
       scene.fog.color.copy(pal.fog); sky.material.uniforms.fogC.value.copy(pal.fog); sky.material.uniforms.glow.value.copy(pal.glow);
@@ -247,4 +281,5 @@ export async function loadWorld(scene) {
   };
 }
 const INV_COLORS = [[1.1, 0.7, 0.15], [1.1, 0.2, 0.75], [0.6, 0.35, 1.2]];   // gold, pink, violet: one per invincibility level
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const WARM = new THREE.Color(0xffc080);

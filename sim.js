@@ -9,6 +9,8 @@ export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up
+export const WEAVE = { dt: 0.05, steps: 24, cell: 0.5, half: 15, moves: 3, every: 0.04 };   // the invincible weave: plan step (s), steps ahead, grid (m), cells each side, cells per step sideways, seconds between plans
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -56,7 +58,7 @@ export class Game {
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
       inv: 0, invOn: false, invLevel: 0, invNext: 0, boostKey: false, smashed: 0, wrecked: new Map(),
-      crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
+      shots: [], squeeze: null, slowId: null, threading: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
     this.spawn();
@@ -88,10 +90,10 @@ export class Game {
 
   // ---- the chain: every trick adds its points and one step of multiplier. Points x multiplier are banked when the rider
   // goes CHAIN_TIME without linking anything, and lost in a crash. Air time, manuals and grinds stop the clock.
-  trick(name, points, { mult = 1 } = {}) {
+  trick(name, points, { mult = 1, earn } = {}) {   // earn: invincibility points, when they differ from the score
     const c = (this.chain ||= { pts: 0, mult: 0, names: [], seen: {}, strain: 0, t: 0 }), times = (c.seen[name] = (c.seen[name] || 0) + 1);
     const worth = Math.round(points / times);   // repeats inside one chain are worth less each time
-    c.pts += worth; c.mult += mult; c.names.push(name); c.t = CHAIN_TIME; this.earnInv(worth); return worth;
+    c.pts += worth; c.mult += mult; c.names.push(name); c.t = CHAIN_TIME; this.earnInv(earn ?? worth); return worth;
   }
   // ---- invincibility: trick points fill the bar (inv 0..1) and a full bar switches it on. Boosting without losing speed
   // holds it, anything else drains it in INV_TIME, and a trick with the boost key held refills it and
@@ -217,14 +219,18 @@ export class Game {
     else this.v = Math.max(0, this.v - (1.5 + 0.002 * this.v * this.v) * dt);
     this.accel = (this.v - v0) / dt; this.topSpeed = Math.max(this.topSpeed, this.v);
 
+    // invincible at speed: the bike picks its own line through the traffic, and the steering keys only lean on that choice
+    const steerKey = this.crashT > 0 ? 0 : clamp(input.steer || 0, -1, 1), weaving = this.invOn && this.crashT <= 0 && !this.air && !this.grind && !this.ramp && (this.boosting || this.v > V_BOOST);
+    if (!this.invOn) this.weaveGaps = 0; if (!weaving) this.weave = null; else if (!this.weave || (this.weaveT -= dt) <= 0) { this.weave = this.planWeave(steerKey); this.weaveT = WEAVE.every; } else this.weave.t += dt;
     // steering: a lateral speed target, plus the push toward the outside of the bend that the player has to hold against
     const k = this.track.curve(this.s), steer = this.crashT > 0 || this.air || this.grind ? 0 : clamp(input.steer || 0, -1, 1);
     this.steer = near(this.steer, steer, 6 * dt);
     const grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = this.air ? 0 : 0.28 * Math.min(this.v, V_BOOST) ** 2 * k;   // capped, or no bend could be held at invincible speed
-    this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
+    this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.gapPull(push) ?? this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
+    if (this.weave) { this.vd += (clamp((this.weaveAt(this.weave.t + 0.07) - this.d) / 0.07, -34, 34) - this.vd) * Math.min(1, 26 * dt); this.steer = near(this.steer, clamp(this.vd / 14, -1, 1), 14 * dt); }
     this.d += this.vd * dt;
-    const lean = this.air ? 0 : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
-    this.lean += (lean - this.lean) * Math.min(1, 7 * dt);
+    const lean = this.air ? 0 : this.weave ? clamp(this.vd * 0.055, -0.95, 0.95) : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
+    this.lean += (lean - this.lean) * Math.min(1, (this.weave ? 16 : 7) * dt);
     if (this.grind) { this.d = this.grind * RAIL.d; this.vd = 0; this.z = RAIL.z; }
     else if (this.air) this.d = clamp(this.d, -RAIL.d, RAIL.d);
     else if (Math.abs(this.d) > HALF_ROAD) {
@@ -250,7 +256,7 @@ export class Game {
     if (this.chain && !this.air && !this.ramp && !this.manual && !this.grind && this.crashT <= 0 && (this.chain.t -= dt) <= 0) this.bank();
     this.score += ds * (this.boosting ? 2 : 1);
 
-    this.traffic(dt); this.drainInv(v0, dt);
+    this.traffic(dt); this.trackGaps(dt); this.drainInv(v0, dt);
     for (const c of this.cells) if (!c.taken && Math.abs(c.s - this.s) < 2 && Math.abs(c.d - this.d) < 1.3 && this.crashT <= 0 && this.z < 2.2) {
       c.taken = true; this.cellsTaken++; this.boost = Math.min(100, this.boost + 20); this.score += 50; this.emit("cell", { s: c.s, d: c.d });
     }
@@ -261,8 +267,107 @@ export class Game {
     this.spawn();
   }
 
+  // The weave: the best line through the next 1.2 s of traffic. Every car passed close is worth points, a gap is worth more, and a
+  // hit costs the most, so it threads what it can and smashes only what it cannot avoid. Looks at every place across the road at
+  // every step, together with how fast the bike is already moving sideways, because it cannot turn on the spot.
+  planWeave(bias) {
+    const { dt, steps, cell, half, moves } = WEAVE, W = 2 * half + 1, K = 2 * moves + 1, N = W * K, at = Array.from({ length: steps }, () => []);
+    const put = (t, e) => { const i = Math.floor(t / dt); if (i >= 0 && i < steps) at[i].push({ f: t / dt - i, ...e }); };
+    const cars = this.cars.filter((c) => !c.gone && c.s > this.s - 8);
+    for (const c of cars) {
+      const size = KINDS[c.kind], close = Math.max(8, this.v - c.v), reach = (size.hl + BIKE.hl) / close, t = (c.s - this.s) / close, w = size.hw + BIKE.hw;
+      for (const k of reach > dt ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1]) put(t + k * reach, { d: c.d, w, pass: k === 0 });
+      for (const o of cars) if (o.d - c.d > 2.5 && o.d - c.d < 4.7 && Math.abs(o.s - c.s) < size.hl + KINDS[o.kind].hl) put((Math.max(o.s, c.s) - this.s) / close, { l: c.d + w, r: o.d - KINDS[o.kind].hw - BIKE.hw });
+    }
+    for (const c of this.cells) put((c.s - this.s) / Math.max(8, this.v), { cell: c.d });
+    const worth = (e, d) => {
+      if (e.cell !== undefined) return Math.abs(d - e.cell) < 1.1 ? 80 : 0;
+      if (e.l !== undefined) return d > e.l && d < e.r ? 400 : 0;
+      const across = Math.abs(d - e.d) - e.w; return across < 0.08 ? -900 : e.pass && across < 1 ? 100 : 0;
+    };
+    let best = new Float64Array(N).fill(-Infinity); const from = [], i0 = clamp(Math.round(this.d / cell), -half, half) + half, m0 = clamp(Math.round(this.vd * dt / cell), -moves, moves) + moves; best[i0 * K + m0] = 0;
+    for (let n = 0; n < steps; n++) {
+      const next = new Float64Array(N).fill(-Infinity), back = new Int32Array(N).fill(-1);
+      for (let i = 0; i < W; i++) for (let j = i + 0; j < W && j <= i + moves; j++) for (const [a, b] of j === i ? [[i, i]] : [[i, j], [j, i]]) {   // every sideways move a to b in this step
+        const m = b - a + moves; let gain = -Math.abs(b - a) * 5 + bias * (b - half) * cell * 5; for (const e of at[n]) gain += worth(e, (a - half + (b - a) * e.f) * cell);
+        for (let p = Math.max(0, m - 2); p <= Math.min(K - 1, m + 2); p++) { const v = best[a * K + p] + gain - Math.abs(m - p) * 4; if (v > next[b * K + m]) { next[b * K + m] = v; back[b * K + m] = a * K + p; } }
+      }
+      from.push(back); best = next;
+    }
+    let k = 0; for (let i = 1; i < N; i++) if (best[i] > best[k]) k = i;
+    const path = new Array(steps + 1); for (let n = steps; n >= 0; n--) { path[n] = (Math.floor(k / K) - half) * cell; if (n) k = from[n - 1][k]; }
+    return { t: 0, s: this.s, v: this.v, path };
+  }
+  weaveAt(t) { const { path } = this.weave, x = clamp(t / WEAVE.dt, 0, path.length - 1), i = Math.min(path.length - 2, Math.floor(x)); return path[i] + (path[i + 1] - path[i]) * (x - i); }
   railPull() {   // a jump from the shoulder that is not heading inward drifts out onto the guard rail
     const side = Math.sign(this.d); return Math.abs(this.d) > 6.4 && this.vd * side > -1 ? side * 11 : 0;
+  }
+  // ---- shooting the gap: two cars side by side in neighbouring lanes, with the bike between them.
+  // shots lists the gaps ahead that will still be open when the bike gets there, nearest first: { key, a, b, s, d, free, race }.
+  // a is the left car, d the middle of the space, free the room on each side of the bike, and race means only boosting gets there in time.
+  findShots() {
+    const old = new Set(this.shots.map((g) => g.key)), out = [], cars = this.cars.filter((c) => !c.gone && c.to === c.lane && !c.blink && c.s > this.s - 12 && c.s < this.s + GAP_VIEW);
+    for (const a of cars) for (const b of cars) {
+      if (b.lane !== a.lane + 1) continue;
+      const A = KINDS[a.kind], B = KINDS[b.kind], reach = A.hl + B.hl, vc = (a.v + b.v) / 2, close = this.v - vc; if (Math.abs(a.s - b.s) > reach + 30) continue;
+      const lo = Math.max(a.s - A.hl, b.s - B.hl), hi = Math.min(a.s + A.hl, b.s + B.hl), s = (lo + hi) / 2, dist = Math.max(0, s - this.s); if (this.s - BIKE.hl > Math.max(hi, s)) continue;
+      const key = `${a.id}-${b.id}`, spare = dist < 12 ? 0 : old.has(key) ? 0.3 : 1.5, open = (t) => reach - Math.abs(a.s - b.s + (a.v - b.v) * t) > spare;   // needs more room to appear than to stay, so the mark does not flicker
+      const tb = this.boostTime(dist, vc), canBoost = !this.invOn && tb <= this.boost / 26, t = this.boosting && canBoost ? tb : dist / close;   // while boosting, count the speed still to come
+      let race = false;
+      if (!(close > 8 && t < 5 && open(t))) { if (this.boosting || !canBoost || this.boost < 10 || !open(tb)) continue; race = true; }
+      const left = a.d + A.hw, right = b.d - B.hw; out.push({ key, a, b, s, d: (left + right) / 2, free: (right - left) / 2 - BIKE.hw, race });
+    }
+    return out.sort((p, q) => p.s - q.s);
+  }
+  boostTime(dist, vc) {   // seconds to close dist on traffic at vc if the boost starts now
+    const v = Math.min(this.v, V_BOOST), t = (V_BOOST - v) / 26, d = ((v + V_BOOST) / 2 - vc) * t; if (d < dist) return t + (dist - d) / (V_BOOST - vc);
+    const c = v - vc; return (Math.sqrt(Math.max(0, c * c + 52 * dist)) - c) / 26;
+  }
+  between(a, b) {   // the bike is low enough and in the space between these two
+    const l = a.d < b.d ? a : b, r = l === a ? b : a;
+    return this.z < Math.min(ROOF[a.kind], ROOF[b.kind]) && this.d - BIKE.hw > l.d + KINDS[l.kind].hw && this.d + BIKE.hw < r.d - KINDS[r.kind].hw;
+  }
+  partner(c) {   // the car on the other side of the bike, if it is alongside c and not passed yet
+    return this.cars.find((o) => o.ahead && !o.gone && Math.abs(o.lane - c.lane) === 1 && Math.abs(o.s - c.s) < KINDS[o.kind].hl + KINDS[c.kind].hl && this.between(c, o));
+  }
+  gapPull(push) {   // light help onto the glowing line: reach it anywhere along its length, let go of the steering, and the bike settles on it. Null when there is none
+    if (this.steer || this.crashT > 0) return null;
+    const g = this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : this.boosting ? GAP_CATCH_BOOST : GAP_CATCH)); if (!g) return null;   // narrow beside a ramp truck, which has its own pull
+    const near = clamp(1 - (g.s - this.s) / Math.max(1, this.v - g.a.v) / 2, 0, 1);   // 0 far away, rising to 1 over the last two seconds
+    return (g.d - this.d) * (this.boosting ? 5 : 1.5 + 1.5 * near) + push;   // strong all the way while boosting
+  }
+  passClose(c, across) {   // the bike has just gone past the middle of c
+    const q = this.squeeze;
+    if (q && q.to === c.id) {
+      const from = this.cars.find((o) => o.id === q.from); this.squeeze = null;
+      if (from && this.between(c, from)) {
+        const free = (Math.abs(c.d - from.d) - KINDS[c.kind].hw - KINDS[from.kind].hw) / 2 - BIKE.hw, points = this.trick("Shot the gap", GAP_POINTS + Math.round(GAP_TIGHT * clamp((0.55 - free) / 0.32, 0, 1) / 10) * 10, this.weave ? { mult: 1, earn: 600 } : { mult: 3 });   // the weave finds gaps by itself, so they pay less there and push toward the next level instead
+        this.gapsShot++; this.nearMisses += 2; this.boost = Math.min(100, this.boost + (this.weave ? 14 : 28)); if (this.weave) this.weaveGaps++; const l = c.d < from.d ? c : from, r = l === c ? from : c;
+        this.emit("gap", { free, points, streak: this.weave ? this.weaveGaps : 0, left: this.d - BIKE.hw - l.d - KINDS[l.kind].hw, right: r.d - KINDS[r.kind].hw - this.d - BIKE.hw }); return;
+      }
+      if (q.miss) this.nearMiss(q.miss);
+    }
+    const miss = across < 1 ? { side: Math.sign(c.d - this.d), gap: across, over: this.air && across < 0 } : null, other = this.partner(c);
+    if (other) this.squeeze = { from: c.id, to: other.id, t: 1, miss };   // hold the near miss until the second car decides it
+    else if (miss) this.nearMiss(miss);
+  }
+  nearMiss(m) {
+    this.nearMisses++; const points = this.trick(m.over ? "Over the top" : "Near miss", m.over ? 150 : 100, this.weave ? { mult: 0, earn: 60 } : {});
+    this.boost = Math.min(100, this.boost + (this.weave ? 6 : 14)); this.emit("near", { ...m, points });
+  }
+  trackGaps(dt) {
+    if (this.squeeze && (this.squeeze.t -= dt) <= 0) { const { miss } = this.squeeze; this.squeeze = null; if (miss) this.nearMiss(miss); }
+    this.shots = this.crashT > 0 ? [] : this.findShots();
+    const g = this.crashT > 0 || this.weave ? undefined : this.shots.find((g) => this.threads(g)); this.threading = g ? g.key : null;
+    if (g && g.key !== this.slowId) { this.slowId = g.key; this.emit("squeeze", { seconds: this.gapTimes(g)[1] }); }
+  }
+  gapTimes(g) {   // seconds until the front wheel is in the gap, and until the back wheel is out
+    const A = KINDS[g.a.kind], B = KINDS[g.b.kind], close = Math.max(1, this.v - (g.a.v + g.b.v) / 2);
+    return [Math.max(0, Math.max(g.a.s - A.hl, g.b.s - B.hl) - BIKE.hl - this.s) / close, Math.max(0, Math.min(g.a.s + A.hl, g.b.s + B.hl) + BIKE.hl - this.s) / close];
+  }
+  threads(g) {   // about to go through, or in it, and holding a line that stays clear of both cars
+    if (this.v - Math.max(g.a.v, g.b.v) <= 8 || !this.between(g.a, g.b)) return false;
+    const [enter, exit] = this.gapTimes(g); return enter < GAP_LEAD && [enter, Math.min(exit, enter + 0.15)].every((t) => Math.abs(this.d + this.vd * t - g.d) < g.free);
   }
   rampPull(push) {   // gentle magnet toward a ramp truck the rider is already lined up with; it also cancels the push of the bend
     if (this.steer) return 0;
@@ -322,17 +427,13 @@ export class Game {
         else if (this.safeT <= 0) { this.crash(c); continue; }
       }
       const ahead = c.s > this.s;
-      if (c.ahead && !ahead && !riding && this.cleared !== c.id && this.crashT <= 0 && across < 1.0 && this.v - c.v > 8) {
-        this.nearMisses++; const over = this.air && across < 0, points = this.trick(over ? "Over the top" : "Near miss", over ? 150 : 100);
-        this.boost = Math.min(100, this.boost + 14);
-        this.emit("near", { side: Math.sign(c.d - this.d), gap: across, over, points });
-      }
+      if (c.ahead && !ahead && !riding && this.cleared !== c.id && this.crashT <= 0 && this.v - c.v > 8) this.passClose(c, across);
       c.ahead = ahead;
     }
   }
 
   crash(car, bail = false) {
-    this.crashes++; this.crashT = 1.5; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
+    this.crashes++; this.crashT = 1.5; this.squeeze = this.threading = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
     const lost = this.chain ? Math.round(this.chain.pts * Math.max(1, this.chain.mult)) : 0; this.chain = null; this.d = clamp(this.d, -HALF_ROAD, HALF_ROAD); this.boosting = false;
     this.v = Math.min(this.v, Math.max(8, car.v * 0.9 * (bail ? 0.5 : 1))); this.vd = 0; this.emit("crash", { s: this.s, d: this.d, bail, lost });
   }
