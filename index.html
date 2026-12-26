@@ -92,7 +92,7 @@ let touch = null, halo = null, tune = null;   // touch controls on phones and ta
 let bike, world, game, state = "title", paused = false, best = 0, cam = 0, crashSide = 1;
 try { best = +localStorage.getItem("halcyon-run-best-chains") || 0; } catch {}
 const newSeed = () => +params.get("seed") || (Math.random() * 1e9) | 0;
-function begin(next) { game = new Game(newSeed()); state = next; paused = false; acc = 0; world.reset(game); snapCam = true; closeT = slowK = zoom = weaveK = lastNear = 0; shotEvent = null; document.body.classList.toggle("play", next === "play"); }
+function begin(next) { game = new Game(newSeed()); state = next; paused = false; world.reset(game); snapCam = true; closeT = slowK = zoom = weaveK = lastNear = 0; shotEvent = null; document.body.classList.toggle("play", next === "play"); }
 function play() { if ($("go").disabled) return; audio.start(); if (paused) return pause(false); begin("play"); toast("Go"); }
 function menu(title, accent, sub, button) { $("title").replaceChildren(title, Object.assign(document.createElement("span"), { textContent: accent })); $("sub").textContent = sub; $("go").textContent = button; document.body.classList.remove("play"); $("go").focus(); }
 function pause(on) { if (state !== "play") return; paused = on; held.clear(); touch?.release(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
@@ -147,11 +147,11 @@ function hud(dt) {
   document.documentElement.style.setProperty("--neon", `#${world.neon.getHexString()}`);
 }
 
-// ---- frame loop: fixed 120 Hz rules, rendered once per frame
+// ---- frame loop: rules in steps of at most 1/120 s, rendered once per frame
 const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
 // shooting a gap: slow motion and a camera high over the bike that looks forward through the gap, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
-let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
+let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
     if (e.type === "near" && game.weave) { if (time - lastNear < 0.12) continue; lastNear = time; }   // a weave passes many cars a second
@@ -199,7 +199,7 @@ function frame() {
     const dt = real * (1 - (1 - closeRate) * slowK);
     if (shotEvent && !close) { halo.shot(shotEvent); shotEvent = null; }   // the headline waits until the bike is out
     time += dt; const cmd = tune && state === "play" ? tune.drive(game) : state === "play" && !params.has("bot") ? input() : pilot(game);
-    for (acc += dt; acc >= STEP; acc -= STEP) game.step(cmd, STEP);
+    if (dt > 0) for (let n = Math.ceil(dt / STEP), i = 0; i < n; i++) game.step(cmd, dt / n);   // every frame moves the bike by exactly its own time: whole steps only would freeze it for frames on end in slow motion
     if (game.grind) world.burst(bike.vehicle.localToWorld(tmp.set(-0.6, 0.05, 0)), 2, 0xffd080, fwd.clone().multiplyScalar(game.v * 0.75), 4);
     const p = game.track.at(game.s, game.d), crash = game.crashT > 0 ? Math.min(1, (1.5 - game.crashT) * 5) : 0;
     bike.vehicle.position.set(p.x, p.y + game.z, p.z); bike.vehicle.rotation.set(0, p.h - Math.atan2(game.vd, Math.max(game.v, 8)) * 0.8, Math.atan(p.slope));
