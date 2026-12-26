@@ -127,6 +127,12 @@ test("the way out leads into the gap beside the car when there is one, and never
   const g = empty(); g.v = 60; g.d = laneD(1); g.cars = pair({ s: 80 }, { s: 85 }); let out; run(g, { gas: true }, 1, (x) => { if (x.danger && x.shots.length) out ??= x.danger.out; }); assert.ok(Math.abs(out) < 0.3, `gap ${out}`);
   const h = empty(); h.v = 60; h.d = laneD(1); h.cars = [car({ s: 80 }), car({ id: 2, lane: 2, to: 2, d: laneD(2), s: 74, v: 25, kind: "van" })]; h.findShots = () => []; let way; run(h, { gas: true }, 1, (x) => { if (x.danger) way ??= x.danger.out; }); assert.ok(way < laneD(1) - 1, `way ${way}`);
 });
+test("riding the lit road to a gap fills boost a little, and only while on it", () => {
+  const ride = (d, steer = 0, cars = pair({ s: 100 }, { s: 109 })) => { const g = empty(); g.v = 60; g.d = d; g.boost = 20; g.cars = cars; run(g, { gas: true, steer }, 1.2); return g; };
+  const on = ride(0); assert.ok(on.filling); assert.ok(on.boost > 27 && on.boost < 31, `boost ${on.boost}`); assert.equal(on.gapsShot, 0);
+  assert.equal(ride(laneD(3)).boost, 20); assert.equal(ride(0, 0, []).boost, 20);
+  const full = empty(); full.v = 60; full.d = 0; full.boost = 99; full.cars = pair({ s: 100 }, { s: 109 }); run(full, { gas: true }, 1); assert.equal(full.boost, 100);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road

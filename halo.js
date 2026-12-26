@@ -21,7 +21,7 @@ const CSS = `
   #arcs { position: absolute; left: var(--hx); top: var(--hy); width: 1px; height: 1px; overflow: visible; } #arcs path { fill: none; stroke-width: 7.5; }
   #arcs .bed { stroke: #05070d99; stroke-width: 11.5; } #arcs .line { stroke: #ffffff2e; } #arcs .soft { stroke-width: 17; opacity: .22; }
   #arcs .boost { stroke: var(--neon); } #arcs .inv { stroke: var(--gold); } #bars:is(.on, .dying, .ready) #arcs .inv { stroke: var(--lv); stroke-width: 10; } #bars.on #arcs .inv.soft { stroke-width: 26; opacity: .35; }
-  #arcs .top { stroke: var(--mint); stroke-width: 4; opacity: 0; }
+  #bars.filling #arcs .boost { stroke: color-mix(in srgb, var(--neon) 35%, #fff); stroke-width: 10; } #bars.filling #arcs .boost.soft { stroke: var(--neon); stroke-width: 26; opacity: .45; } #arcs .top { stroke: var(--mint); stroke-width: 4; opacity: 0; }
   #lock { left: 0; top: 0; color: var(--mint); font-size: 22px; font-weight: 800; font-style: italic; transition: none; } #lock.race { color: var(--gold); }
   #lock::before, #lock::after { content: ""; position: absolute; top: 0; bottom: 0; width: 12px; border: 4px solid; } #lock::before { left: 0; border-right: 0; } #lock::after { right: 0; border-left: 0; }
   #threat { left: 0; top: 0; border: 3px solid #ff8a3d; border-radius: 4px; background: #ff8a3d22; transition: none; } #threat.hot { border: 4px solid #ff3b30; background: #ff3b3030; box-shadow: 0 0 22px #ff3b30a0; }

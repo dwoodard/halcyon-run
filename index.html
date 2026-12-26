@@ -27,6 +27,7 @@
   #invText { white-space: nowrap; } #pips { display: none; gap: 4px; margin: 0 auto 4px 14px; } #pips i { width: 20px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--lv) var(--p, 0%), #ffffff33 var(--p, 0%)); } #bars:is(.on, .dying, .ready) #pips { display: flex; }
   #bars:is(.on, .dying, .ready) #invLab { font-size: 17px; font-weight: 700; font-style: italic; color: var(--lv); } #bars.on #invBar, #bars.dying #invBar { height: 16px; margin-bottom: 4px; overflow: visible; }
   #bars.on #invBar i { background: linear-gradient(90deg, var(--from), var(--to)); box-shadow: 0 0 18px var(--lv); } #bars.dying #invBar i { background: #ff4a2e; box-shadow: 0 0 18px #ff4a2e99; }
+  #bars.filling #boostBar i { background: #fff; box-shadow: 0 0 14px var(--neon); }
   #aura { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(transparent 55%, color-mix(in srgb, var(--from, #ffb020) 40%, transparent)); } body.play #aura.on { opacity: 1; } body.play #aura.dying { opacity: .5; }
   #toast { left: 0; right: 0; top: 24%; text-align: center; font-size: 34px; font-weight: 800; font-style: italic; opacity: 0; } body.play #toast.on { opacity: 1; transition: none; }
   #chain { left: 50%; bottom: 13%; transform: translateX(-50%); width: min(680px, 60vw); text-align: center; font-weight: 800; font-style: italic; }
@@ -141,7 +142,7 @@ function hud(dt) {
   $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
   $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
   $("speed").textContent = Math.round(game.v * MPH); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
-  const on = game.invOn, dying = on && game.burstLeft < 1, cls = on ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls || (game.stored ? `ready l${game.stored}` : "")}`; $("aura").className = cls;
+  const on = game.invOn, dying = on && game.burstLeft < 1, cls = on ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls || (game.stored ? `ready l${game.stored}` : "")}${game.filling && game.boost < 100 ? " filling" : ""}`; $("aura").className = cls;
   $("invBar").firstChild.style.transform = `scaleX(${game.inv})`;
   $("invText").textContent = on ? `${game.burstLeft.toFixed(1)} s` : !game.stored ? `${Math.floor(game.inv * 100)}%` : touch ? (game.stored === INV_LEVELS ? "Full" : "Ready") : game.stored === INV_LEVELS ? "Full, press W" : "Press W";
   [...$("pips").children].forEach((e, i) => e.style.setProperty("--p", `${100 * (i < (game.invLevel || game.stored) ? 1 : !on && i === game.stored ? game.inv : 0)}%`));
