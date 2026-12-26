@@ -23,9 +23,9 @@
   .lab { font-size: 13px; color: #b4bfd4; display: flex; justify-content: space-between; }
   /* invincibility meter */
   #invLab { height: 20px; align-items: flex-end; } #invBar { margin: 4px 0 8px; } #invBar i { background: #ffd24a8c; border-radius: 3px; }
-  #bars.on, #aura.on { --lv: #ffd24a; --from: #ffb020; --to: #fff2b8; } #bars.l2, #aura.l2 { --lv: #ff7ad9; --from: #ff3fc0; --to: #ffc4ee; } #bars.l3, #aura.l3 { --lv: #c9a6ff; --from: #8a4dff; --to: #fff; } #bars.dying { --lv: #ff8a78; } #aura.dying { --from: #ff4a2e; }
-  #invText { white-space: nowrap; } #pips { display: none; gap: 4px; margin: 0 auto 4px 14px; } #pips i { width: 20px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--lv) var(--p, 0%), #ffffff33 var(--p, 0%)); } #bars.on #pips, #bars.dying #pips { display: flex; }
-  #bars.on #invLab, #bars.dying #invLab { font-size: 17px; font-weight: 700; font-style: italic; color: var(--lv); } #bars.on #invBar, #bars.dying #invBar { height: 16px; margin-bottom: 4px; overflow: visible; }
+  #bars.on, #bars.ready, #aura.on { --lv: #ffd24a; --from: #ffb020; --to: #fff2b8; } #bars.l2, #aura.l2 { --lv: #ff7ad9; --from: #ff3fc0; --to: #ffc4ee; } #bars.l3, #aura.l3 { --lv: #c9a6ff; --from: #8a4dff; --to: #fff; } #bars.dying { --lv: #ff8a78; } #aura.dying { --from: #ff4a2e; }
+  #invText { white-space: nowrap; } #pips { display: none; gap: 4px; margin: 0 auto 4px 14px; } #pips i { width: 20px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--lv) var(--p, 0%), #ffffff33 var(--p, 0%)); } #bars:is(.on, .dying, .ready) #pips { display: flex; }
+  #bars:is(.on, .dying, .ready) #invLab { font-size: 17px; font-weight: 700; font-style: italic; color: var(--lv); } #bars.on #invBar, #bars.dying #invBar { height: 16px; margin-bottom: 4px; overflow: visible; }
   #bars.on #invBar i { background: linear-gradient(90deg, var(--from), var(--to)); box-shadow: 0 0 18px var(--lv); } #bars.dying #invBar i { background: #ff4a2e; box-shadow: 0 0 18px #ff4a2e99; }
   #aura { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(transparent 55%, color-mix(in srgb, var(--from, #ffb020) 40%, transparent)); } body.play #aura.on { opacity: 1; } body.play #aura.dying { opacity: .5; }
   #toast { left: 0; right: 0; top: 24%; text-align: center; font-size: 34px; font-weight: 800; font-style: italic; opacity: 0; } body.play #toast.on { opacity: 1; transition: none; }
@@ -61,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level is faster</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -70,7 +70,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { Game, pilot, SECTOR, CHAIN_TIME, INV_TIME, INV_LEVELS, INV_SPEED } from "./sim.js";
+import { Game, pilot, SECTOR, CHAIN_TIME, INV_LEVELS } from "./sim.js";
 import { loadBike } from "./bike.js";
 import { loadWorld } from "./world.js";
 import { createAudio } from "./audio.js";
@@ -105,10 +105,11 @@ Top speed ${Math.round(game.topSpeed * MPH)} mph`;
 addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
 
-const KEY = { ArrowUp: "gas", ArrowDown: "brake", ArrowLeft: "left", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyA: "rollL", KeyD: "rollR" };
+const KEY = { ArrowUp: "gas", ArrowDown: "brake", ArrowLeft: "left", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyW: "burst", KeyA: "rollL", KeyD: "rollR" };
+let burstTap = false;   // a tap shorter than a frame still counts
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); }
+  if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); if (KEY[e.code] === "burst" && !e.repeat) burstTap = true; }
   if (e.repeat) return;
   if (e.code === "Enter" && document.activeElement !== $("go") && (state !== "play" || paused)) play();
   if (e.code === "KeyC") { cam = (cam + 1) % 3; snapCam = true; }
@@ -117,7 +118,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => held.delete(e.code)); addEventListener("blur", () => held.clear());   // focus can flicker (overlays, extensions), so only a hidden tab pauses
  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
-function input() { if (touch && !held.size) return touch.input(game); const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, roll: (k.rollR ? 1 : 0) - (k.rollL ? 1 : 0) }; }
+function input() { if (touch && !held.size && !burstTap) return touch.input(game); const k = {}, burst = burstTap; burstTap = false; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, burst: burst || !!k.burst, roll: (k.rollR ? 1 : 0) - (k.rollL ? 1 : 0) }; }
 
 // ---- HUD
 let trickT = 0, toastT = 0, flash = 0, shake = 0;
@@ -140,11 +141,10 @@ function hud(dt) {
   $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
   $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
   $("speed").textContent = Math.round(game.v * MPH); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
-  const dying = game.invOn && game.invLevel < INV_LEVELS && !(game.boosting && game.accel >= 0), cls = game.invOn ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls}`; $("aura").className = cls;
+  const on = game.invOn, dying = on && game.burstLeft < 1, cls = on ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls || (game.stored ? `ready l${game.stored}` : "")}`; $("aura").className = cls;
   $("invBar").firstChild.style.transform = `scaleX(${game.inv})`;
-  const left = `${(game.inv * INV_TIME).toFixed(1)} s`, last = game.invLevel === INV_LEVELS;   // phones have no room for the words
-  $("invText").textContent = !game.invOn ? `${Math.floor(game.inv * 100)}%` : dying ? (touch ? left : `${game.boostKey ? "Do a trick" : "Hold Shift"}  ${left}`) : last ? (touch ? left : `Max level  ${left}`) : touch ? "" : "Keep boosting";
-  [...$("pips").children].forEach((e, i) => e.style.setProperty("--p", `${100 * (i < game.invLevel ? 1 : i === game.invLevel ? game.invNext : 0)}%`));
+  $("invText").textContent = on ? `${game.burstLeft.toFixed(1)} s` : !game.stored ? `${Math.floor(game.inv * 100)}%` : touch ? (game.stored === INV_LEVELS ? "Full" : "Ready") : game.stored === INV_LEVELS ? "Full, press W" : "Press W";
+  [...$("pips").children].forEach((e, i) => e.style.setProperty("--p", `${100 * (i < (game.invLevel || game.stored) ? 1 : !on && i === game.stored ? game.inv : 0)}%`));
   document.documentElement.style.setProperty("--neon", `#${world.neon.getHexString()}`);
 }
 
@@ -167,7 +167,9 @@ function events() {
     if (e.type === "near" && !game.weave) toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
     if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
-    if (e.type === "invincible") { toast(e.level > 1 ? `Level ${e.level}: speed ×${INV_SPEED[e.level - 1]}` : "Invincible"); world.burst(tmp.copy(p).setY(p.y + 0.6), 90, [0xffc040, 0xff5fd2, 0xa070ff][e.level - 1], fwd.clone().multiplyScalar(game.v), 9); }
+    if (e.type === "invincible") { toast(`Invincible, level ${e.level}`); world.burst(tmp.copy(p).setY(p.y + 0.6), 90, [0xffc040, 0xff5fd2, 0xa070ff][e.level - 1], fwd.clone().multiplyScalar(game.v), 9); }
+    if (e.type === "stored") toast(`Level ${e.level} ready`);
+    if (e.type === "empty") $("invLab").animate([0, -6, 6, -4, 4, 0].map((x) => ({ translate: `${x}px` })), 260);
     if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);

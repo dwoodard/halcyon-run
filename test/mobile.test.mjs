@@ -48,13 +48,13 @@ test("turning to portrait pauses and asks to turn back", { skip }, async () => {
 });
 test("on every screen size the buttons are big enough, on screen, and clear of each other and the displays", { skip }, async () => {
   // fill the displays with their longest realistic content first
-  await page.js("(()=>{const g=__run.game,step=g.step;g.step=function(c,dt){Object.assign(g,{inv:.8,invOn:true,invLevel:2,invNext:.5});step.call(g,c,dt)}})(); __run.game.score = 1234567; __run.game.sector = 12; __run.game.s = 22500; 0");
-  for (const [name, [w, h]] of Object.entries(SIZES)) {
-    await size(w, h); await sleep(250);
+  await page.js("(()=>{const g=__run.game,step=g.step;g.step=function(c,dt){Object.assign(g,{inv:.8,invOn:true,invLevel:2},window.__force);step.call(g,c,dt)}})(); __run.game.score = 1234567; __run.game.sector = 12; __run.game.s = 22500; 0");
+  for (const [name, [w, h]] of Object.entries(SIZES)) for (const force of ["{}", "{invOn:false,invLevel:0,stored:3,inv:1}"]) {   // in a burst, then with the GO button showing
+    await page.js(`window.__force=${force};0`); await size(w, h); await sleep(250);
     const bad = await page.js(`(() => {
       __run.game.chain = { pts: 12345, mult: 12, names: ["Double Backflip", "No-hander", "Rail grind", "Over the top", "Near miss", "Superman"], seen: {}, strain: 0, t: 2.5 };
       const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { id, l: r.left, t: r.top, r: r.right, b: r.bottom }; }, out = [];
-      const buttons = ["t-jump", "t-boost", "t-q", "t-e", "t-pause", "t-cam"].map(box), all = [...buttons, ...["t-stick", "tl", "tr", "br", "bars", "chain"].map(box)];
+      const buttons = ["t-jump", "t-boost", "t-q", "t-e", "t-pause", "t-cam", ...(__run.game.stored && !__run.game.invOn ? ["t-burst"] : [])].map(box), all = [...buttons, ...["t-stick", "tl", "tr", "br", "bars", "chain"].map(box)];
       for (const b of all) if (b.l < 0 || b.t < 0 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) out.push(b.id + " off screen");
       const words = box("invText"), bars = box("bars"); if (!document.getElementById("invText").textContent || words.b - words.t > 18 || words.t < bars.t - 2 || words.r > bars.r + 1 || words.l < box("pips").r) out.push("invText does not fit");
       for (const b of buttons) if (b.r - b.l < 44 || b.b - b.t < 44) out.push(b.id + " too small");

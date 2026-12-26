@@ -29,13 +29,17 @@ test("a car in the way gets an orange box, then red, and steering out of it says
   assert.deepEqual(await page.js("(window.__watch=false,__seen)"), ["none", "orange", "red", "none"]); assert.ok(await page.js("__safe") > 0.9); assert.equal(await page.js("__run.game.crashes"), crashes);
 });
 test("an invincible boost weaves: gaps are counted in the toast, with no brackets, headline or close-up", { skip }, async () => {
-  await page.js("(()=>{const g=__run.game;Object.assign(g,{v:90,safeT:0,boost:100,invOn:true,invLevel:1,inv:1,chain:null});window.__toasts=new Set();new MutationObserver(()=>__toasts.add(document.getElementById('toast').textContent)).observe(document.getElementById('toast'),{childList:true})})()"); await page.key("keyDown", "ShiftLeft"); await page.until("__run.game.weave");
+  await page.js("(()=>{const g=__run.game;Object.assign(g,{v:90,safeT:0,boost:0,stored:3,chain:null,cars:[]});window.__toasts=new Set();new MutationObserver(()=>__toasts.add(document.getElementById('toast').textContent)).observe(document.getElementById('toast'),{childList:true})})()"); await sleep(60); assert.equal(await page.js("document.getElementById('invText').textContent"), "Full, press W"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); assert.equal(await page.js("__run.game.invLevel"), 3);
   await gap(160, 8, 100); await page.until("__run.game.weaveGaps === 1"); await sleep(80); assert.equal(await page.js("__toasts.has('Gap')"), true); assert.equal((await lock())[0], false);
   assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0); assert.ok(await page.js("__run.closeUp.zoom < 0.05"));
-  await page.key("keyUp", "ShiftLeft"); await page.js("Object.assign(__run.game,{invOn:false,inv:0,invLevel:0,v:60,safeT:9});0");
+  await page.js("Object.assign(__run.game,{invOn:false,inv:0,invLevel:0,v:60,safeT:9});0");
+});
+test("the game keeps running when a burst ends", { skip }, async () => {
+  await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:1,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.until("!__run.game.invOn", 7000);
+  const t = await page.js("__run.game.time"); await sleep(400); assert.ok(await page.js("__run.game.time") > t + 0.2, "frozen"); assert.deepEqual(page.errors, []);
 });
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
-  await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,invNext:.5,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
+  await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
   const poses = { riding: "{}", wheelie: "{manual:'Wheelie',bal:0}", grind: "{grind:1,bal:0}", jump: "{air:true,z:6,vz:0}" };
   for (const [w, h] of SIZES) {
     await size(w, h);
