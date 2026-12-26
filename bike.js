@@ -61,14 +61,14 @@ export async function loadBike(ctx) {
   let tuck = 0, look = 0, pitch = 0, squat = 0, slide = 0, needle = 0;
   return {
     vehicle, leaner, eye, tailPos: tail.position,
-    // p: { v, lean, steer, accel, brake, boost, crash 0..1, crashSide, lookIn, air, vz, spin, flip, grab, charge, wheelie -1..1, manual, grind, bal, onRamp }
+    // p: { v, lean, steer, accel, brake, boost, crash 0..1, crashSide, lookIn, air, vz, spin, flip, roll, grab, charge, wheelie -1..1, manual, grind, bal, onRamp }
     update(time, dt, p) {
       const roll = p.lean * (1 - p.crash) + p.crash * 1.35 * p.crashSide;
       leaner.rotation.x = roll; squat += (p.charge * 0.07 - squat) * Math.min(1, dt * 14); leaner.position.y = p.crash * 0.28 - squat;
       pitch += ((p.onRamp ? 0.27 : p.air ? THREE.MathUtils.clamp(p.vz * 0.025, -0.16, 0.24) : 0) - pitch) * Math.min(1, dt * (p.air ? 5 : 16));
       slide += ((p.grind ? 0.45 * p.grind : 0) - slide) * Math.min(1, dt * 10); needle += ((p.manual || p.grind ? p.bal : 0) - needle) * Math.min(1, dt * 14);
       const w = p.wheelie * (p.wheelie > 0 ? 0.55 : 0.42) + (p.manual ? needle * 0.28 : 0), px = p.wheelie < 0 ? 0.9 : -0.9;   // a wheelie pivots on the rear tyre, a stoppie on the front
-      tumble.rotation.set(p.grind ? needle * 0.5 : 0, -p.spin + slide, p.flip + pitch + w);
+      tumble.rotation.set((p.grind ? needle * 0.5 : 0) + p.roll, -p.spin + slide, p.flip + pitch + w);
       tumble.position.set(px - px * Math.cos(w) - 0.6 * Math.sin(w), -px * Math.sin(w) + 0.6 * Math.cos(w), 0);
       for (const [name, pose] of Object.entries(POSE)) blend[name] += ((p.grab === name ? 1 : 0) - blend[name]) * Math.min(1, dt * 12);
       for (const [name, pose] of Object.entries(POSE)) for (const n in pose) limb[n].position.copy(limb[n].userData.home).lerp(to.fromArray(pose[n]), blend[name]);
