@@ -1,7 +1,7 @@
 // node --test sim.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, Track, pilot, laneD, KINDS, HALF_ROAD, V_BOOST, INV_POINTS, INV_SPEED, INV_TIMES, INV_LEVELS } from "./sim.js";
+import { Game, Flick, FLICK, Track, pilot, laneD, KINDS, HALF_ROAD, V_BOOST, INV_POINTS, INV_SPEED, INV_TIMES, INV_LEVELS } from "./sim.js";
 
 const DT = 1 / 60;
 const run = (g, input, seconds, each) => { for (let t = 0; t < seconds; t += DT) { g.step(typeof input === "function" ? input(g) : input, DT); each?.(g); } return g; };
@@ -133,6 +133,14 @@ test("riding the lit road to a gap fills boost a little, and only while on it", 
   assert.equal(ride(laneD(3)).boost, 20); assert.equal(ride(0, 0, []).boost, 20);
   const full = empty(); full.v = 60; full.d = 0; full.boost = 99; full.cars = pair({ s: 100 }, { s: 109 }); run(full, { gas: true }, 1); assert.equal(full.boost, 100);
 });
+test("a quick down-up is a wheelie, a quick up-down a stoppie, and slow or repeated presses are neither", () => {
+  const play = (...presses) => { const f = new Flick(); return presses.map(([dir, ms]) => f.press(dir, ms)); };
+  assert.deepEqual(play([-1, 0], [1, 120]), [0, 1]); assert.deepEqual(play([1, 0], [-1, 120]), [0, -1]); assert.deepEqual(play([-1, 0], [1, FLICK + 40]), [0, 0]); assert.deepEqual(play([1, 0], [1, 100]), [0, 0]);
+  assert.deepEqual(play([1, 0], [-1, 900], [1, 1020]), [0, 0, 1]); assert.deepEqual(play([-1, 0], [1, 100], [-1, 200]), [0, 1, 0]);   // from a held throttle; and the third press starts over
+});
+test("leaning the other way sets a wheelie or stoppie down without a crash", () => {
+  for (const [key, away] of [["wheelie", "brake"], ["stoppie", "gas"]]) { const g = empty(); g.v = 50; run(g, { [key]: true }, 0.05); run(g, {}, 0.1); run(g, { [away]: true }, 2, (x) => { if (!x.manual) x.v = 50; }); assert.equal(g.manual, null); assert.equal(g.crashes, 0); }
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
@@ -246,7 +254,8 @@ test("landing half way through a barrel roll bails", () => {
   const g = empty(); g.v = 50; const ev = hop(g, (x) => ({ roll: x.air && x.vz < -3.1 ? 1 : 0 }), 2); assert.ok(ev.some((e) => e.type === "crash" && e.bail)); assert.equal(g.roll, 0);
 });
 test("the roll keys still start a wheelie and a stoppie on the ground, but not when held through a landing", () => {
-  for (const [roll, kind] of [[-1, "Wheelie"], [1, "Stoppie"]]) { const g = empty(); g.v = 50; run(g, { roll }, 0.05); assert.equal(g.manual, kind); }
+  for (const [key, kind] of [["wheelie", "Wheelie"], ["stoppie", "Stoppie"]]) { const g = empty(); g.v = 50; run(g, { [key]: true }, 0.05); assert.equal(g.manual, kind); }
+  for (const roll of [-1, 1]) { const g = empty(); g.v = 50; run(g, { roll }, 0.2); assert.equal(g.manual, null, "the roll keys are for the air only"); }
   const g = empty(); g.v = 50; g.launch(0.5, false); g.armed.rollL = false; run(g, { roll: -1 }, 0.5); assert.equal(g.air, false); assert.equal(g.manual, null);
 });
 

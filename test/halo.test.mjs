@@ -38,6 +38,11 @@ test("the game keeps running when a burst ends", { skip }, async () => {
   await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:3,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.js("__run.game.inv=0.15;0"); await page.until("!__run.game.invOn", 7000);
   const t = await page.js("__run.game.time"); await sleep(400); assert.ok(await page.js("__run.game.time") > t + 0.2, "frozen"); assert.deepEqual(page.errors, []);
 });
+test("flicking down-up on the arrows is a wheelie, up-down a stoppie, and A and D do nothing on the road", { skip }, async () => {
+  const tap = async (code) => { await page.key("keyDown", code); await sleep(40); await page.key("keyUp", code); }, reset = () => page.js("Object.assign(__run.game,{v:50,d:0,vd:0,manual:null,safeT:0,crashT:0,cars:[]});0");
+  for (const [keys, kind] of [[["ArrowDown", "ArrowUp"], "Wheelie"], [["ArrowUp", "ArrowDown"], "Stoppie"], [["KeyA"], null], [["KeyD"], null]]) { await reset(); await sleep(350); for (const k of keys) await tap(k); await sleep(80); assert.equal(await page.js("__run.game.manual"), kind, keys.join()); }
+  await reset();
+});
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
   await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
   const poses = { riding: "{}", wheelie: "{manual:'Wheelie',bal:0}", grind: "{grind:1,bal:0}", jump: "{air:true,z:6,vz:0}" };

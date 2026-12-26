@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { launch, skip, sleep } from "./browser.mjs";
 
 const FILE = new URL("./desktop-baseline.json", import.meta.url), record = !!process.env.UPDATE_BASELINE, baseline = record ? {} : JSON.parse(readFileSync(FILE, "utf8"));
-const KEYS = ["KeyW", "ArrowUp", "KeyS", "ArrowDown", "KeyA", "ArrowLeft", "KeyD", "ArrowRight", "ShiftLeft", "ShiftRight", "Space", "KeyQ", "KeyE"];
+const KEYS = ["ArrowUp", "KeyW", "KeyS", "KeyA", "ArrowLeft", "KeyD", "ArrowRight", "ShiftLeft", "ShiftRight", "Space", "KeyQ", "KeyE", "ArrowDown"];   // up and down are kept apart: close together they are a stoppie
 const same = (name, value) => { if (record) baseline[name] = value; else assert.deepEqual(value, baseline[name], name); };
 // the speed and the bars glide with the bike, so where they are from side to side is checked in halo.test.mjs
 const LAYOUT = `(() => {

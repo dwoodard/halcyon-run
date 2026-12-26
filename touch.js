@@ -11,6 +11,7 @@ export function mapTouch({ x = 0, y = 0, boost = false, jump = false, q = false,
     if (game.manual) { out.gas = y > 0.35; out.brake = y < -0.35; } else { out.brake = y < -0.6 && -y > Math.abs(x); out.gas = !out.brake; }
   }
   if (burst) out.burst = true;
+  if (!game.air && !game.grind) { if (q) out.wheelie = true; if (e) out.stoppie = true; }
   return out;
 }
 

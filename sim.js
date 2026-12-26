@@ -193,7 +193,7 @@ export class Game {
   }
 
   // input: { steer -1..1 (+ right), gas, brake, boost, jump, roll -1..1 (+ right), nohands, superman }. On the
-  // ground a tap of roll left or nohands starts or ends a wheelie, and a tap of roll right or superman a stoppie.
+  // ground a tap of wheelie or nohands starts or ends a wheelie, and a tap of stoppie or superman a stoppie.
   step(input, dt) {   // very fast rides are cut into short steps, so the bike cannot jump past a car, a cell or a ramp
     const n = Math.max(1, Math.ceil(this.v * dt / 2)); for (let i = 0; i < n; i++) this.tick(input, dt / n);
   }
@@ -245,7 +245,7 @@ export class Game {
     const ds = this.v * dt / (1 - this.d * k); this.s += ds;
 
     // stunts: hold jump to load the suspension, let go to pop
-    const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!input.nohands || down.rollL, keyE = !!input.superman || down.rollR, tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
+    const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!(input.nohands || input.wheelie), keyE = !!(input.superman || input.stoppie), tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
     this.wasManual = keyQ; this.wasNose = keyE;
     if (this.air) this.fly(input, dt);
     else if (grounded && input.jump) this.charge = Math.min(1, this.charge + dt / 0.5);
@@ -494,6 +494,14 @@ export class Game {
     this.cars = this.cars.filter((c) => Math.abs(c.s - this.s) > 45);
     this.v = 24; this.safeT = 2.5; this.crashT = 0; this.lean = 0; this.d = clamp(this.d, -6, 6); this.emit("respawn");
   }
+}
+
+// A quick down-up on the throttle and brake keys is a wheelie, a quick up-down a stoppie. Only presses count, and only two in a row
+// within FLICK ms, so braking and then getting back on the throttle is not one. press takes +1 for up, -1 for down, and gives back
+// 1 for a wheelie, -1 for a stoppie, 0 for neither.
+export const FLICK = 260;
+export class Flick {
+  press(dir, ms) { const p = this.last, hit = !!p && p.dir === -dir && ms - p.ms <= FLICK; this.last = hit ? null : { dir, ms }; return hit ? dir : 0; }
 }
 
 // Autopilot for the title screen and for balance tests: picks the line with the best mix of free road and energy cells.
