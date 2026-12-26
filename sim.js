@@ -362,7 +362,7 @@ export class Game {
     if (g && g.key !== this.slowId) { this.slowId = g.key; this.emit("squeeze", { seconds: this.gapTimes(g)[1] }); }
   }
   aim(g) {   // 0..1, how well the bike is lined up with a gap; 1 only when its line, drift included, clears both cars
-    const off = Math.max(Math.abs(this.d - g.d), Math.abs(this.d + this.vd * 0.12 - g.d)), room = g.free * 0.85; return off <= room ? 1 : clamp(0.9 - (off - room) / 2.6, 0, 0.9);
+    const off = Math.max(Math.abs(this.d - g.d), Math.abs(this.d + this.vd * 0.12 - g.d)), room = g.free * 0.85; return off <= room ? 1 : clamp(0.9 - (off - room) / 1.5, 0, 0.9);
   }
   gapTimes(g) {   // seconds until the front wheel is in the gap, and until the back wheel is out
     const A = KINDS[g.a.kind], B = KINDS[g.b.kind], close = Math.max(1, this.v - (g.a.v + g.b.v) / 2);

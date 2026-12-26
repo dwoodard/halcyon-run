@@ -195,7 +195,7 @@ export async function loadWorld(scene) {
     const pos = laneGeo.attributes.position, col = laneGeo.attributes.color, tint = g.race ? RACE : OPEN; let v = 0;
     const put = (s, d, c, f) => { const p = track.at(s, d); pos.setXYZ(v, p.x, p.y + 0.05, p.z); col.setXYZ(v++, c[0] * f, c[1] * f, c[2] * f); };
     for (const [a, b, glow] of [[-0.62, 0.62, 0], [-0.72, -0.66, 1], [0.66, 0.72, 1]]) for (let i = 0; i <= GN; i++) {   // the glow, then both edges
-      const u = i / GN, s = from + u * len, w = glow ? clamp01((s - game.s) / 150) * 0.12 : 0, f = glow ? 0.35 + 0.65 * full : 0.3 * full * pulse; for (const d of [a - w, b + w]) put(s, g.d + d, glow && lit < 0.35 ? OFF : tint, f);
+      const u = i / GN, s = from + u * len, w = glow ? clamp01((s - game.s) / 150) * 0.12 : 0, f = glow ? 0.35 + 0.65 * full : 0.13 * full * pulse; for (const d of [a - w, b + w]) put(s, g.d + d, glow && lit < 0.35 ? OFF : tint, f);
     }
     for (let i = 0; i < ARROWS; i++) {   // counted back from the gap
       const s = end - 2 - i * EVERY, on = s > from, u = (s - from) / len, bright = on && lit >= 0.12 && u <= (lit > 0.95 ? 1 : lit), grow = 1 + clamp01((s - game.s) / 120) * 1.2, c = bright ? tint : OFF, f = on ? (bright ? 0.9 * pulse : 1) * clamp01((s - from) / 3) : 0;
