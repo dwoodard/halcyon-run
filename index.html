@@ -85,7 +85,12 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerW
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.22;
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.45, 0.85)); composer.addPass(new OutputPass());
-addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+// the picture fills the same area as the displays. Checked every frame, because an iPhone can grow the page without a resize event
+const area = $("flash");
+function fit() {
+  const w = area.clientWidth, h = area.clientHeight, c = renderer.domElement; if (!w || !h || (c.clientWidth === w && c.clientHeight === h)) return;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); composer.setSize(w, h);
+}
 
 // ---- state: "title" runs the autopilot demo behind the menu, "play" is the player's endless ride
 const audio = createAudio(), held = new Set();
@@ -201,6 +206,7 @@ function placeCamera(dt, p) {
   camera.fov += (fov - camera.fov) * (snapCam ? 1 : Math.min(1, dt * 5)); camera.updateProjectionMatrix(); snapCam = false;
 }
 function frame() {
+  fit();
   const now = performance.now(), raw = (now - last) / 1000, real = Math.min(raw, 0.05); last = now;
   // drop resolution on machines that cannot hold about 45 fps
   if (raw < 0.2) { slow += raw; if (++frames === 90) { if (slow / 90 > 0.022 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); } slow = frames = 0; } }
