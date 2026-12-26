@@ -21,6 +21,12 @@ test("shooting the gap shows the headline, the points and the room on each side"
   assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); await page.until("+getComputedStyle(document.getElementById('shot')).opacity > 0.9", 2500); assert.equal(await page.js("__run.game.gapsShot"), 1); assert.equal(await page.js("__run.game.threading"), null); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
   await sleep(1200); assert.ok(await page.js("__run.closeUp.zoom < 0.05 && __run.closeUp.slow === 0")); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
 });
+test("an invincible boost weaves: gaps are counted in the toast, with no brackets, headline or close-up", { skip }, async () => {
+  await page.js("(()=>{const g=__run.game;Object.assign(g,{v:90,safeT:0,boost:100,invOn:true,invLevel:1,inv:1,chain:null});window.__toasts=new Set();new MutationObserver(()=>__toasts.add(document.getElementById('toast').textContent)).observe(document.getElementById('toast'),{childList:true})})()"); await page.key("keyDown", "ShiftLeft"); await page.until("__run.game.weave");
+  await gap(160, 8, 100); await page.until("__run.game.weaveGaps === 1"); await sleep(80); assert.equal(await page.js("__toasts.has('Gap')"), true); assert.equal((await lock())[0], false);
+  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0); assert.ok(await page.js("__run.closeUp.zoom < 0.05"));
+  await page.key("keyUp", "ShiftLeft"); await page.js("Object.assign(__run.game,{invOn:false,inv:0,invLevel:0,v:60,safeT:9});0");
+});
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
   await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,invNext:.5,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
   const poses = { riding: "{}", wheelie: "{manual:'Wheelie',bal:0}", grind: "{grind:1,bal:0}", jump: "{air:true,z:6,vz:0}" };

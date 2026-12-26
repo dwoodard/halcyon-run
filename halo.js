@@ -44,7 +44,7 @@ export function mountHalo() {
   const project = (x, y, z, camera) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; };
 
   function lockOn(game, camera) {   // brackets around the two cars of the nearest gap
-    const g = game.shots[0], s = g && Math.min(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl), dist = g ? s - game.s : 0; let show = 0;
+    const g = game.weave ? null : game.shots[0], s = g && Math.min(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl), dist = g ? s - game.s : 0; let show = 0;
     if (g && dist > 4) {
       const l = game.track.at(s, g.a.d - KINDS[g.a.kind].hw), r = game.track.at(s, g.b.d + KINDS[g.b.kind].hw), [x0, y0, a] = project(l.x, l.y, l.z, camera), [x1, y1, b] = project(r.x, r.y + 2.2, r.z, camera);
       if (a && b) {

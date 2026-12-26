@@ -87,6 +87,18 @@ test("no close-up for a line that is about to hit a car, and it stops if the rid
   const bad = empty(); bad.v = 60; bad.d = 1.4; bad.cars = pair(); run(bad, { gas: true, steer: 0.01 }, 1.5, (x) => assert.equal(x.threading, null)); assert.equal(bad.crashes, 1);
   const g = empty(); g.v = 60; g.d = 0; g.cars = pair({ kind: "truck" }, { kind: "truck" }); let seen = false; run(g, (x) => ({ gas: true, steer: x.threading || seen ? 1 : 0 }), 2, (x) => { seen ||= !!x.threading; if (x.crashT > 0) assert.equal(x.threading, null); }); assert.ok(seen); assert.equal(g.crashes, 1);
 });
+const wild = (seed, level) => { const g = new Game(seed); Object.assign(g, { sector: 3, v: 72, safeT: 0, boost: 100, invOn: true, invLevel: level, inv: 1 }); return g; };
+test("an invincible boost weaves: it takes most gaps, hits little, and stays off the barriers", () => {
+  let gaps = 0, smashed = 0, scrapes = 0; for (const seed of [1, 2, 3]) { const g = wild(seed, 2); run(g, (x) => { Object.assign(x, { boost: 100, inv: 1, invLevel: 2, invNext: 0 }); return { gas: true, boost: true }; }, 20, (x) => { scrapes += x.drain().filter((e) => e.type === "scrape").length; }); gaps += g.gapsShot; smashed += g.smashed; assert.equal(g.crashes, 0); }
+  assert.ok(gaps / 60 > 0.3, `gaps per second ${gaps / 60}`); assert.ok(smashed / 60 < 0.25, `smashed per second ${smashed / 60}`); assert.equal(scrapes, 0);
+});
+test("steering leans on the weave without taking it over, and letting go of the speed ends it", () => {
+  const side = (steer) => { const g = wild(4, 1); let sum = 0, n = 0; run(g, (x) => { Object.assign(x, { boost: 100, inv: 1, invNext: 0 }); return { gas: true, boost: true, steer }; }, 15, (x) => { sum += x.d; n++; }); return sum / n; };
+  assert.ok(side(1) > side(-1) + 2); const g = wild(1, 1); run(g, { boost: true, gas: true }, 0.5); assert.ok(g.weave); run(g, { gas: true }, 5); assert.equal(g.weave, null);
+});
+test("a weave always comes to an end, and pays a big score, not an endless one", () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 1); let top = 0; run(g, { gas: true, boost: true }, 45, (x) => { if (x.chain && x.invOn) top = Math.max(top, x.chain.pts * x.chain.mult); }); assert.equal(g.drain().some((e) => e.type === "fade"), true, `seed ${seed}`); assert.ok(top < 250000, `${top}`); }
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road
@@ -222,8 +234,9 @@ test("braking drains the bar even with boost held, and so does an empty tank", (
 test("a trick refills the bar only with the boost key held", () => {
   for (const boost of [true, false]) { const g = charged(); g.boost = 0; run(g, { boost }, 1.5); g.trick("Near miss", 100); assert.equal(g.inv === 1, boost); }
 });
+const straight = (g) => { g.planWeave = () => null; return g; };   // without the weave, to test what a hit does
 test("an invincible bike knocks cars away and cannot bail, and crashes again once it runs out", () => {
-  const g = charged(); g.cars = [car({ s: g.s + 30 })]; run(g, { boost: true, gas: true }, 1.5); assert.equal(g.crashes, 0); assert.equal(g.smashed, 1); assert.equal(g.cars.length, 0);
+  const g = straight(charged()); g.cars = [car({ s: g.s + 30 })]; run(g, { boost: true, gas: true }, 1.5); assert.equal(g.crashes, 0); assert.equal(g.smashed, 1); assert.equal(g.cars.length, 0);
   const h = charged(); h.launch(3, false); h.roll = Math.PI; h.z = 0.01; h.vz = -1; run(h, { boost: true }, 0.1); assert.equal(h.crashes, 0); assert.equal(h.air, false);
   const w = charged(); w.startBalance("Wheelie"); w.bal = 0.999; run(w, { boost: true, gas: true }, 0.8); assert.equal(w.crashes, 0);
   run(g, { gas: true }, 3.2); g.d = laneD(1); g.vd = 0; g.cars = [car({ s: g.s + 30 })]; run(g, { gas: true }, 1.5); assert.equal(g.crashes, 1); assert.equal(g.inv, 0);
@@ -254,8 +267,8 @@ test("letting go at level two fades the speed before the bar runs out", () => {
 test("tricks without the boost key do not count toward the next level", () => { const g = charged(); run(g, {}, 0.1); g.trick("A", INV_POINTS); assert.equal(g.invLevel, 1); assert.equal(g.invNext, 0); });
 test("at level three the bike still hits every car, cell and ramp in its way", () => {
   for (let i = 0; i < 12; i++) {
-    const g = charged(); g.invLevel = 3; g.v = V_BOOST * 8; g.boost = 50; g.s = 0; g.cars = [car({ s: 150 + i, d: g.d })]; g.cells = [{ id: 7, s: 190 + i, d: g.d }]; run(g, { boost: true }, 0.35);
+    const g = straight(charged()); g.invLevel = 3; g.v = V_BOOST * 8; g.boost = 50; g.s = 0; g.cars = [car({ s: 150 + i, d: g.d })]; g.cells = [{ id: 7, s: 190 + i, d: g.d }]; run(g, { boost: true }, 0.35);
     assert.equal(g.smashed, 1); assert.equal(g.cellsTaken, 1);
-    const h = charged(); h.invLevel = 3; h.v = V_BOOST * 8; h.boost = 100; h.s = 0; h.cars = [car({ kind: "ramp", s: 150 + i, d: h.d })]; run(h, { boost: true }, 0.4); assert.equal(h.air, true); assert.equal(h.smashed, 0);
+    const h = straight(charged()); h.invLevel = 3; h.v = V_BOOST * 8; h.boost = 100; h.s = 0; h.cars = [car({ kind: "ramp", s: 150 + i, d: h.d })]; run(h, { boost: true }, 0.4); assert.equal(h.air, true); assert.equal(h.smashed, 0);
   }
 });

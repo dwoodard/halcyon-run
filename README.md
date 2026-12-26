@@ -29,6 +29,8 @@ A glowing line between two cars marks a gap you can shoot. Green means it will s
 
 Tricks also fill the invincibility bar. When it is full, nothing can crash you and your boost speed doubles. Keep boosting to hold it. Do more tricks with boost held to reach levels 2 and 3, and each one doubles your speed again. Level 3 lasts 3 seconds, then you start over.
 
+While you boost invincible, the bike weaves through traffic by itself and takes every gap it can. The arrows only nudge it to one side. It still smashes any car it cannot avoid.
+
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 
 ## Tests

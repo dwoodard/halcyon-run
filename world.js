@@ -1,7 +1,7 @@
 // Everything around the bike: road ribbon, kit props, traffic, sky, light trail and sparks. Reads the game, never changes it.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SECTOR, rng } from "./sim.js";
+import { SECTOR, rng, WEAVE } from "./sim.js";
 
 const CHUNK = 96, STEP = 4, AHEAD = 6, GROUND = -16;   // chunk count ahead; metres otherwise
 const PALETTES = [   // one per sector: neon, fog and horizon
@@ -181,7 +181,16 @@ export async function loadWorld(scene) {
     const m = new THREE.Mesh(g, gapMat), beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     for (const o of [m, beam]) { o.frustumCulled = false; o.visible = false; scene.add(o); } m.userData.beam = beam; return m;
   });
+  function drawWeave(w, game) {   // the line the bike has picked through the traffic
+    const m = gapLines[0], pos = m.geometry.attributes.position, col = m.geometry.attributes.color, tint = INV_COLORS[game.invLevel - 1], span = (w.path.length - 1) * WEAVE.dt; m.visible = true;
+    for (let i = 0; i <= GN; i++) {
+      const u = i / GN, t = w.t + 4 / w.v + u * (span - w.t - 4 / w.v), s = w.s + w.v * t, d = game.weaveAt(t), half = 0.14 + u * 0.3, f = 1.5 * (1 - u) ** 0.8;
+      for (const k of [0, 1]) { const p = track.at(s, d + (k ? half : -half)); pos.setXYZ(i * 2 + k, p.x, p.y + 0.05, p.z); col.setXYZ(i * 2 + k, ...tint.map((c) => c * f)); }
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  }
   function updateGaps(game, time) {
+    if (game.weave) { for (const m of gapLines) m.visible = m.userData.beam.visible = false; return drawWeave(game.weave, game); }
     gapLines.forEach((m, n) => {
       const shot = game.shots[n], beam = m.userData.beam; m.visible = beam.visible = !!shot; if (!shot) return;
       const pos = m.geometry.attributes.position, col = m.geometry.attributes.color, pulse = shot.race ? 0.75 + 0.25 * Math.sin(time * 14) : 1, far = clamp01((shot.s - game.s) / 200), from = Math.min(game.s + 5, shot.s), tint = shot.race ? RACE : OPEN, at = track.at(shot.s, shot.d);
