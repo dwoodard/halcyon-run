@@ -1,7 +1,7 @@
 {
  "title": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -87,10 +87,10 @@
    "height": "12px"
   }
  },
- "help": "W / ↑ThrottleS / ↓BrakeA D / ← →LeanShiftBoostSpaceHold and let go to jumpIn the airA D spin · W S flip · Q no-hander · E supermanTap Q or EWheelie or stoppie: links tricks, balance with W SHop onto a railGrind: balance with A D, Space to jump offC · M · PCamera · mute · pause",
+ "help": "W / ↑ThrottleS / ↓BrakeA D / ← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the airA D spin · W S flip · Q E barrel roll (hold Shift to roll faster)Tap Q or EWheelie or stoppie: links tricks, balance with W SHop onto a railGrind: balance with A D, Space to jump offC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",
@@ -183,8 +183,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "KeyW": {
    "steer": 0,
@@ -192,8 +191,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ArrowUp": {
    "steer": 0,
@@ -201,8 +199,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "KeyS": {
    "steer": 0,
@@ -210,8 +207,7 @@
    "brake": true,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ArrowDown": {
    "steer": 0,
@@ -219,8 +215,7 @@
    "brake": true,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "KeyA": {
    "steer": -1,
@@ -228,8 +223,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ArrowLeft": {
    "steer": -1,
@@ -237,8 +231,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "KeyD": {
    "steer": 1,
@@ -246,8 +239,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ArrowRight": {
    "steer": 1,
@@ -255,8 +247,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ShiftLeft": {
    "steer": 0,
@@ -264,8 +255,7 @@
    "brake": false,
    "boost": true,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "ShiftRight": {
    "steer": 0,
@@ -273,8 +263,7 @@
    "brake": false,
    "boost": true,
    "jump": false,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "Space": {
    "steer": 0,
@@ -282,8 +271,7 @@
    "brake": false,
    "boost": false,
    "jump": true,
-   "nohands": false,
-   "superman": false
+   "roll": 0
   },
   "KeyQ": {
    "steer": 0,
@@ -291,8 +279,7 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": true,
-   "superman": false
+   "roll": -1
   },
   "KeyE": {
    "steer": 0,
@@ -300,13 +287,12 @@
    "brake": false,
    "boost": false,
    "jump": false,
-   "nohands": false,
-   "superman": true
+   "roll": 1
   }
  },
  "pause": {
   "viewport": "width=device-width, initial-scale=1",
-  "bodyChildren": "CANVAS DIV#flash DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
+  "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",
   "tl": {
    "display": "block",
    "left": "28px",

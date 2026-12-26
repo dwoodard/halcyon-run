@@ -6,8 +6,9 @@ export const KINDS = { sedan: { hw: 0.93, hl: 2.25 }, van: { hw: 1.0, hl: 2.6 },
 const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 // ramp truck deck: rises from z0 at the tail (x0) to z1 at the lip (x1), measured from the truck centre
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
-export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7;   // m/s^2, rad/s, rad/s
+export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
+export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -54,8 +55,9 @@ export class Game {
       time: 0, s: 0, d: laneD(1), v: 24, vd: 0, lean: 0, accel: 0, steer: 0,
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
+      inv: 0, invOn: false, invLevel: 0, invNext: 0, boostKey: false, smashed: 0, wrecked: new Map(),
       crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
-      air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
+      air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
     this.spawn();
   }
@@ -67,7 +69,7 @@ export class Game {
     for (let lane = 0; lane < LANES; lane++) {
       let front = this.s + 60;
       for (const c of this.cars) if (c.lane === lane) front = Math.max(front, c.s);
-      for (;;) {
+      for (; ;) {
         // roll each gap once and keep it until it is used: re-rolling every step would always settle on the shortest gap
         const s = front + (this.gaps[lane] ??= (60 - 15 * hard) + r() * (210 - 60 * hard));
         if (s > this.s + VIEW) break;
@@ -89,7 +91,23 @@ export class Game {
   trick(name, points, { mult = 1 } = {}) {
     const c = (this.chain ||= { pts: 0, mult: 0, names: [], seen: {}, strain: 0, t: 0 }), times = (c.seen[name] = (c.seen[name] || 0) + 1);
     const worth = Math.round(points / times);   // repeats inside one chain are worth less each time
-    c.pts += worth; c.mult += mult; c.names.push(name); c.t = CHAIN_TIME; return worth;
+    c.pts += worth; c.mult += mult; c.names.push(name); c.t = CHAIN_TIME; this.earnInv(worth); return worth;
+  }
+  // ---- invincibility: trick points fill the bar (inv 0..1) and a full bar switches it on. Boosting without losing speed
+  // holds it, anything else drains it in INV_TIME, and a trick with the boost key held refills it and
+  // counts toward the next level (invNext 0..1), up to INV_LEVELS. The last level cannot be held or
+  // refilled: it always runs out in INV_TIME. Empty means start over.
+  earnInv(points) {
+    if (this.invOn) {
+      if (!this.boostKey || this.invLevel >= INV_LEVELS) return; this.inv = 1;
+      this.invNext += points / INV_POINTS; if (this.invNext >= 1) { this.invNext = 0; this.invLevel++; this.emit("invincible", { level: this.invLevel }); }
+      return;
+    }
+    this.inv = Math.min(1, this.inv + points / INV_POINTS); if (this.inv >= 1) { this.invOn = true; this.invLevel = 1; this.invNext = 0; this.emit("invincible", { level: 1 }); }
+  }
+  drainInv(v0, dt) {
+    if (!this.invOn || (this.invLevel < INV_LEVELS && this.boosting && this.v >= v0)) return;
+    this.inv = Math.max(0, this.inv - dt / INV_TIME); if (!this.inv) { this.invOn = false; this.invLevel = this.invNext = 0; if (this.v > V_BOOST * 1.1) this.safeT = Math.max(this.safeT, 1.5); this.emit("fade"); }
   }
   bank() {
     const c = this.chain; if (!c) return; this.chain = null; if (!c.mult) c.mult = 1;
@@ -114,10 +132,10 @@ export class Game {
     this.boost = Math.min(100, this.boost + (this.grind ? 10 : 6) * dt);
     // a manual joins the chain once it has been held for a moment, so tapping the key is not a trick
     this.held += dt; if (!this.counted && this.held > 0.5) { this.trick(kind, 100); this.counted = true; }
-    if (this.counted && this.chain) this.chain.pts += (this.grind ? 220 : 120) * dt;
+    if (this.counted && this.chain) { const pts = (this.grind ? 220 : 120) * dt; this.chain.pts += pts; this.earnInv(pts); }
     if (Math.abs(this.bal) >= 1) {
       const bad = this.grind || (this.manual === "Wheelie" ? 1 : -1);   // over the back, over the bars, off the outside of the rail
-      if (Math.sign(this.bal) === bad) this.crash({ v: this.v }, true);
+      if (Math.sign(this.bal) === bad && !this.invOn) this.crash({ v: this.v }, true);
       else if (this.grind) this.hopOff(1.5); else this.endBalance();
     } else if (this.manual && this.v < 8) this.endBalance();
   }
@@ -127,17 +145,18 @@ export class Game {
   // let go since shortly before take-off, so holding the throttle over a ramp does not throw a front flip.
   launch(vz, ramp) {
     const armed = {}; for (const k in this.holds) armed[k] = this.holds[k] < 0.35;   // a press just before the lip still counts
-    Object.assign(this, { air: true, vz, spin: 0, flip: 0, grabs: {}, grab: null, armed, ramp: null, charge: 0, wheelie: 0 }); this.emit("launch", { ramp });
+    Object.assign(this, { air: true, vz, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed, ramp: null, charge: 0, wheelie: 0 }); this.emit("launch", { ramp });
   }
   tricks() {   // names and points of what has been completed in this jump
-    const out = [], turns = (a) => Math.floor((Math.abs(a) + 0.35) / TAU), n = turns(this.spin), f = turns(this.flip);
+    const out = [], turns = (a) => Math.floor((Math.abs(a) + 0.35) / TAU), n = turns(this.spin), f = turns(this.flip), r = turns(this.roll);
     if (n) out.push([`${n * 360}`, 200 * n * n]);
     if (f) out.push([(f > 1 ? ["", "", "Double ", "Triple "][Math.min(f, 3)] : "") + (this.flip > 0 ? "Backflip" : "Frontflip"), 300 * f * f]);
+    if (r) out.push([["Barrel roll", "Double barrel roll", "Triple barrel roll", "Quad barrel roll"][r - 1] || `${r}× barrel roll`, 250 * r * r]);
     for (const [name, t] of Object.entries(this.grabs)) if (t > 0.25) out.push([name, Math.round((100 + 250 * t) / 10) * 10]);
     return out;
   }
   fly(input, dt) {
-    const keys = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake }, on = {};
+    const keys = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake, rollL: input.roll < 0, rollR: input.roll > 0 }, on = {};
     for (const k in keys) { if (!keys[k]) this.armed[k] = true; on[k] = keys[k] && this.armed[k]; }
     // hold to rotate; let go and the bike settles: past a third of a turn it finishes the turn, otherwise it comes back
     const turn = (a, dir, rate) => {
@@ -147,6 +166,7 @@ export class Game {
     };
     this.spin = turn(this.spin, (on.right ? 1 : 0) - (on.left ? 1 : 0), SPIN_RATE);
     this.flip = turn(this.flip, (on.brake ? 1 : 0) - (on.gas ? 1 : 0), FLIP_RATE);
+    this.roll = turn(this.roll, (on.rollR ? 1 : 0) - (on.rollL ? 1 : 0), ROLL_RATE * (input.boost ? ROLL_BOOST : 1));   // the key alone is enough, even with an empty tank
     this.grab = input.superman ? "Superman" : input.nohands ? "No-hander" : null;
     if (this.grab) this.grabs[this.grab] = (this.grabs[this.grab] || 0) + dt;
     this.vz -= AIR_G * dt; this.z += this.vz * dt;
@@ -155,22 +175,25 @@ export class Game {
     else if (this.z <= 0) this.land();
   }
   land() {   // false when it ends in a bail
-    const off = (a) => Math.abs(a - Math.round(a / TAU) * TAU), miss = Math.max(off(this.spin), off(this.flip)), list = this.tricks();
-    const grab = this.grab; this.air = false; this.z = 0; this.vz = 0; this.grab = null; this.spin = this.flip = 0;
-    if (miss > 0.85) { this.crash({ v: this.v }, true); return false; }
+    const off = (a) => Math.abs(a - Math.round(a / TAU) * TAU), miss = Math.max(off(this.spin), off(this.flip), off(this.roll)), list = this.tricks();
+    const grab = this.grab; this.air = false; this.z = 0; this.vz = 0; this.grab = null; this.spin = this.flip = this.roll = 0;
+    if (miss > 0.85 && !this.invOn) { this.crash({ v: this.v }, true); return false; }
     this.landings++; if (this.chain) this.chain.t = CHAIN_TIME;
     if (!list.length) { this.emit("touch"); return true; }
     const sketchy = miss > 0.4 || !!grab;   // messy landing: half the points and no multiplier
     let base = 0; for (const [name, points] of list) base += this.trick(name, points * (sketchy ? 0.5 : 1), { mult: sketchy ? 0 : 1 });
-    const boost = Math.round(Math.min(50, 8 + base * list.length / 30)); this.boost = Math.min(100, this.boost + boost); if (!sketchy) this.v = Math.min(V_BOOST, this.v + 5);
+    const boost = Math.round(Math.min(50, 8 + base * list.length / 30)); this.boost = Math.min(100, this.boost + boost); if (!sketchy) this.v = Math.max(this.v, Math.min(V_BOOST, this.v + 5));
     this.emit("land", { run: list.map((t) => t[0]).join(" + "), points: base, boost, sketchy }); return true;
   }
 
-  // input: { steer -1..1 (+ right), gas, brake, boost, jump, nohands, superman }. On the ground a tap of
-  // nohands starts or ends a wheelie, and a tap of superman a stoppie.
-  step(input, dt) {
-    this.time += dt;
-    const down = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake };
+  // input: { steer -1..1 (+ right), gas, brake, boost, jump, roll -1..1 (+ right), nohands, superman }. On the
+  // ground a tap of roll left or nohands starts or ends a wheelie, and a tap of roll right or superman a stoppie.
+  step(input, dt) {   // very fast rides are cut into short steps, so the bike cannot jump past a car, a cell or a ramp
+    const n = Math.max(1, Math.ceil(this.v * dt / 2)); for (let i = 0; i < n; i++) this.tick(input, dt / n);
+  }
+  tick(input, dt) {
+    this.time += dt; this.boostKey = !!input.boost;
+    const down = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake, rollL: input.roll < 0, rollR: input.roll > 0 };
     for (const k in down) this.holds[k] = down[k] ? (this.holds[k] || 0) + dt : 0;
     const power = this.crashT <= 0;
     this.safeT = Math.max(0, this.safeT - dt); this.scrapeT = Math.max(0, this.scrapeT - dt);
@@ -180,13 +203,15 @@ export class Game {
     const wasBoosting = this.boosting;
     this.boosting = !!(power && input.boost && (this.air || this.manual || this.grind || !input.brake) && this.boost > (wasBoosting ? 0 : 10));
     if (this.boosting && !wasBoosting) this.emit("boost");
+    const surge = this.invOn && this.boosting ? INV_SPEED ** this.invLevel : 1, top = V_BOOST * surge;
+    if (this.crashT <= 0 && this.v > top) this.v = Math.max(top, this.v - Math.max(35, (this.v - V_BOOST) / (this.invOn ? Math.max(0.05, this.inv * INV_TIME * 0.85) : 0.5)) * dt);   // speed from invincibility is gone by the time the bar runs out
     if (this.crashT > 0) {
       this.v = Math.max(0, this.v - 60 * dt); this.crashT -= dt;
       if (this.crashT <= 0) this.respawn();
     } else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
       if (this.grind) this.v = near(this.v, Math.max(this.v, V_MAX), 5 * dt);
-    } else if (input.brake) this.v = Math.max(0, this.v - 33.8 * dt);
-    else if (this.boosting) { this.v = Math.min(V_BOOST, this.v + 26 * dt); this.boost = Math.max(0, this.boost - 26 * dt); }
+    } else if (input.brake && !this.air && !this.manual && !this.grind) this.v = Math.max(0, this.v - 33.8 * dt);
+    else if (this.boosting) { this.v = Math.max(this.v, Math.min(top, this.v + 26 * surge * dt)); this.boost = Math.max(0, this.boost - 26 * dt); }
     else if (this.v > V_MAX) this.v = Math.max(V_MAX, this.v - 9 * dt);
     else if (power && input.gas) this.v = Math.min(V_MAX, this.v + 17 * (1 - 0.8 * this.v / V_MAX) * dt);
     else this.v = Math.max(0, this.v - (1.5 + 0.002 * this.v * this.v) * dt);
@@ -195,7 +220,7 @@ export class Game {
     // steering: a lateral speed target, plus the push toward the outside of the bend that the player has to hold against
     const k = this.track.curve(this.s), steer = this.crashT > 0 || this.air || this.grind ? 0 : clamp(input.steer || 0, -1, 1);
     this.steer = near(this.steer, steer, 6 * dt);
-    const grip = (5 + 0.12 * this.v) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = this.air ? 0 : 0.28 * this.v * this.v * k;
+    const grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = this.air ? 0 : 0.28 * Math.min(this.v, V_BOOST) ** 2 * k;   // capped, or no bend could be held at invincible speed
     this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
     this.d += this.vd * dt;
     const lean = this.air ? 0 : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
@@ -210,8 +235,8 @@ export class Game {
     const ds = this.v * dt / (1 - this.d * k); this.s += ds;
 
     // stunts: hold jump to load the suspension, let go to pop
-    const grounded = !this.air && !this.ramp && this.crashT <= 0, tapQ = input.nohands && !this.wasManual, tapE = input.superman && !this.wasNose;
-    this.wasManual = !!input.nohands; this.wasNose = !!input.superman;
+    const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!input.nohands || down.rollL, keyE = !!input.superman || down.rollR, tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
+    this.wasManual = keyQ; this.wasNose = keyE;
     if (this.air) this.fly(input, dt);
     else if (grounded && input.jump) this.charge = Math.min(1, this.charge + dt / 0.5);
     else if (grounded && this.charge > 0) { const vz = 4.8 + 2.8 * this.charge; if (this.grind) this.hopOff(vz); else { this.endBalance(); this.launch(vz, false); } }
@@ -225,14 +250,14 @@ export class Game {
     if (this.chain && !this.air && !this.ramp && !this.manual && !this.grind && this.crashT <= 0 && (this.chain.t -= dt) <= 0) this.bank();
     this.score += ds * (this.boosting ? 2 : 1);
 
-    this.traffic(dt);
+    this.traffic(dt); this.drainInv(v0, dt);
     for (const c of this.cells) if (!c.taken && Math.abs(c.s - this.s) < 2 && Math.abs(c.d - this.d) < 1.3 && this.crashT <= 0 && this.z < 2.2) {
       c.taken = true; this.cellsTaken++; this.boost = Math.min(100, this.boost + 20); this.score += 50; this.emit("cell", { s: c.s, d: c.d });
     }
     if (this.s >= this.sector * SECTOR) {
       this.sector++; this.boost = Math.min(100, this.boost + 25); this.score += 500; this.emit("sector", { sector: this.sector });
     }
-    this.cars = this.cars.filter((c) => c.s > this.s - BEHIND); this.cells = this.cells.filter((c) => !c.taken && c.s > this.s - 20);
+    this.cars = this.cars.filter((c) => !c.gone && c.s > this.s - BEHIND); this.cells = this.cells.filter((c) => !c.taken && c.s > this.s - 20);
     this.spawn();
   }
 
@@ -293,6 +318,7 @@ export class Game {
       const riding = c.kind === "ramp" && this.crashT <= 0 && this.rideRamp(c, across);
       if (!riding && this.crashT <= 0 && along < 0 && across < 0 && this.z < ROOF[c.kind]) {
         if (this.air && this.vz < 0 && this.z > ROOF[c.kind] - 0.9) { this.z = ROOF[c.kind]; this.vz = 6; const points = this.trick("Roof bounce", 200); this.boost = Math.min(100, this.boost + 10); this.emit("bounce", { points }); }
+        else if (this.invOn) { const side = Math.sign(c.d - this.d) || 1; c.gone = true; this.wrecked.set(c.id, side); this.smashed++; this.score += 100; this.emit("smash", { side }); continue; }
         else if (this.safeT <= 0) { this.crash(c); continue; }
       }
       const ahead = c.s > this.s;
@@ -306,7 +332,7 @@ export class Game {
   }
 
   crash(car, bail = false) {
-    this.crashes++; this.crashT = 1.5; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
+    this.crashes++; this.crashT = 1.5; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
     const lost = this.chain ? Math.round(this.chain.pts * Math.max(1, this.chain.mult)) : 0; this.chain = null; this.d = clamp(this.d, -HALF_ROAD, HALF_ROAD); this.boosting = false;
     this.v = Math.min(this.v, Math.max(8, car.v * 0.9 * (bail ? 0.5 : 1))); this.vd = 0; this.emit("crash", { s: this.s, d: this.d, bail, lost });
   }

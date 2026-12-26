@@ -1,7 +1,7 @@
 // node --test sim.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, Track, pilot, laneD, KINDS, HALF_ROAD, V_BOOST } from "./sim.js";
+import { Game, Track, pilot, laneD, KINDS, HALF_ROAD, V_BOOST, INV_POINTS, INV_SPEED, INV_LEVELS } from "./sim.js";
 
 const DT = 1 / 60;
 const run = (g, input, seconds, each) => { for (let t = 0; t < seconds; t += DT) { g.step(typeof input === "function" ? input(g) : input, DT); each?.(g); } return g; };
@@ -135,4 +135,77 @@ test("a trick key pressed right at the lip counts", () => {
 });
 test("a straight hop from the shoulder reaches the rail, from an outer lane it does not", () => {
   for (const [d, want] of [[6.8, 1], [-6.8, -1], [laneD(3), 0]]) { const g = empty(); g.v = 50; g.d = d; run(g, { jump: true }, 0.4); run(g, {}, 1.6, (x) => { if (x.grind) x.bal = 0; }); assert.equal(g.grind, want, `from ${d}`); }
+});
+test("holding Q or E in the air is a barrel roll to that side, and it lands clean", () => {
+  for (const side of [-1, 1]) {
+    const g = empty(); g.v = 50; let peak = 0; const ev = hop(g, (x) => { if (x.air) peak = Math.abs(x.roll) > Math.abs(peak) ? x.roll : peak; return { roll: x.air && Math.abs(x.roll) < TAU * 0.7 ? side : 0 }; }, 1.7), land = ev.find((e) => e.type === "land");
+    assert.equal(land?.run, "Barrel roll"); assert.equal(land.sketchy, false); assert.equal(Math.sign(peak), side); assert.equal(g.roll, 0); assert.equal(g.crashes, 0);
+  }
+});
+test("holding boost speeds up the barrel roll, even with an empty tank", () => {
+  const turned = (boost, tank) => { const g = empty(); g.v = 50; g.step({}, DT); g.launch(7, false); g.boost = tank; run(g, { roll: 1, boost }, 0.4); return g.roll; };
+  assert.ok(turned(true, 100) > turned(false, 100) * 2); assert.equal(turned(true, 0), turned(true, 100));
+});
+test("landing half way through a barrel roll bails", () => {
+  const g = empty(); g.v = 50; const ev = hop(g, (x) => ({ roll: x.air && x.vz < -3.1 ? 1 : 0 }), 2); assert.ok(ev.some((e) => e.type === "crash" && e.bail)); assert.equal(g.roll, 0);
+});
+test("the roll keys still start a wheelie and a stoppie on the ground, but not when held through a landing", () => {
+  for (const [roll, kind] of [[-1, "Wheelie"], [1, "Stoppie"]]) { const g = empty(); g.v = 50; run(g, { roll }, 0.05); assert.equal(g.manual, kind); }
+  const g = empty(); g.v = 50; g.launch(0.5, false); g.armed.rollL = false; run(g, { roll: -1 }, 0.5); assert.equal(g.air, false); assert.equal(g.manual, null);
+});
+
+// ---- invincibility
+const charged = () => { const g = empty(); g.v = 60; g.boost = 100; g.trick("360", INV_POINTS); return g; };
+test("trick points fill the bar and a full bar switches invincibility on", () => {
+  const g = empty(); g.trick("360", INV_POINTS / 2); assert.equal(g.inv, 0.5); assert.equal(g.invOn, false); run(g, { gas: true }, 5); assert.equal(g.inv, 0.5);
+  g.trick("Backflip", INV_POINTS / 2); assert.equal(g.invOn, true); assert.ok(g.drain().some((e) => e.type === "invincible"));
+});
+test("boosting holds the bar; letting go empties it in 3 seconds, and it can be earned again", () => {
+  const g = charged(); run(g, { boost: true, gas: true }, 2); assert.equal(g.inv, 1);
+  run(g, { gas: true }, 2.8); assert.equal(g.invOn, true); run(g, { gas: true }, 0.4); assert.equal(g.invOn, false); assert.equal(g.inv, 0);
+  g.trick("Barrel roll", INV_POINTS); assert.equal(g.invOn, true);
+});
+test("braking drains the bar even with boost held, and so does an empty tank", () => {
+  const a = charged(); run(a, { boost: true, brake: true }, 1); assert.ok(a.inv < 0.7);
+  const b = charged(); b.boost = 0; run(b, { boost: true, gas: true }, 1); assert.ok(b.inv < 0.7);
+});
+test("a trick refills the bar only with the boost key held", () => {
+  for (const boost of [true, false]) { const g = charged(); g.boost = 0; run(g, { boost }, 1.5); g.trick("Near miss", 100); assert.equal(g.inv === 1, boost); }
+});
+test("an invincible bike knocks cars away and cannot bail, and crashes again once it runs out", () => {
+  const g = charged(); g.cars = [car({ s: g.s + 30 })]; run(g, { boost: true, gas: true }, 1.5); assert.equal(g.crashes, 0); assert.equal(g.smashed, 1); assert.equal(g.cars.length, 0);
+  const h = charged(); h.launch(3, false); h.roll = Math.PI; h.z = 0.01; h.vz = -1; run(h, { boost: true }, 0.1); assert.equal(h.crashes, 0); assert.equal(h.air, false);
+  const w = charged(); w.startBalance("Wheelie"); w.bal = 0.999; run(w, { boost: true, gas: true }, 0.8); assert.equal(w.crashes, 0);
+  run(g, { gas: true }, 3.2); g.d = laneD(1); g.vd = 0; g.cars = [car({ s: g.s + 30 })]; run(g, { gas: true }, 1.5); assert.equal(g.crashes, 1); assert.equal(g.inv, 0);
+});
+test("a boosted backflip does not brake the bike", () => { const g = empty(); g.v = 60; g.boost = 100; g.step({}, DT); g.launch(8, false); run(g, { boost: true, brake: true }, 0.8); assert.ok(g.v > 60); });
+test("invincible boosting doubles the top speed, and the extra speed is gone when the bar runs out", () => {
+  const g = charged(); run(g, (x) => { x.boost = 100; x.d = 0; return { boost: true, gas: true }; }, 4); assert.equal(g.v, V_BOOST * INV_SPEED); assert.equal(g.inv, 1);
+  while (g.invOn) { g.d = 0; g.step({ gas: true }, DT); } assert.ok(g.v <= V_BOOST, `v ${g.v}`); assert.equal(g.crashes, 0);
+  const h = empty(); h.v = 60; run(h, (x) => { x.boost = 100; return { boost: true }; }, 4); assert.equal(h.v, V_BOOST);
+});
+test("every bend can still be held at invincible speed", () => {
+  const g = charged(); g.s = 1000; let edge = 0; run(g, (x) => { x.boost = 100; x.inv = 1; return { boost: true, steer: Math.max(-1, Math.min(1, -x.d * 0.8 + x.track.curve(x.s) * 150)) }; }, 30, (x) => { edge = Math.max(edge, Math.abs(x.d)); });
+  assert.ok(edge < HALF_ROAD - 1, `edge ${edge}`); assert.equal(g.crashes, 0); assert.equal(g.v, V_BOOST * INV_SPEED);
+});
+test("invincibility levels up three times, each doubling the speed", () => {
+  const g = charged(), full = (x) => { x.boost = 100; x.d = 0; return { boost: true, gas: true }; };
+  for (let level = 1; level < INV_LEVELS; level++) { assert.equal(g.invLevel, level); run(g, full, 6); assert.equal(g.v, V_BOOST * 2 ** level); g.trick(`T${level}`, INV_POINTS); }
+  assert.equal(g.invLevel, INV_LEVELS); run(g, full, 2.5); assert.equal(g.v, V_BOOST * 8); assert.equal(g.crashes, 0);
+});
+test("the last level always runs out in 3 seconds, whatever the rider does, and the bar starts over", () => {
+  const g = charged(); g.invLevel = 3; run(g, (x) => { x.boost = 100; x.d = 0; x.trick("More", INV_POINTS); return { boost: true, gas: true }; }, 2.9); assert.equal(g.invLevel, 3); assert.ok(g.inv < 0.1);
+  run(g, (x) => { x.d = 0; return { boost: true, gas: true }; }, 0.2); assert.equal(g.invOn, false); assert.equal(g.invLevel, 0); assert.ok(g.inv < 0.1); assert.ok(g.safeT > 1);
+  run(g, (x) => { x.d = 0; return { boost: true, gas: true }; }, 1.4); assert.ok(g.v < V_BOOST * 1.5, `v ${g.v}`); assert.equal(g.crashes, 0);
+});
+test("letting go at level two fades the speed before the bar runs out", () => {
+  const g = charged(); g.invLevel = 2; g.v = V_BOOST * 4; run(g, (x) => { x.d = 0; return { gas: true }; }, 3.1); assert.equal(g.invLevel, 0); assert.ok(g.v <= V_BOOST * 1.05, `v ${g.v}`);
+});
+test("tricks without the boost key do not count toward the next level", () => { const g = charged(); run(g, {}, 0.1); g.trick("A", INV_POINTS); assert.equal(g.invLevel, 1); assert.equal(g.invNext, 0); });
+test("at level three the bike still hits every car, cell and ramp in its way", () => {
+  for (let i = 0; i < 12; i++) {
+    const g = charged(); g.invLevel = 3; g.v = V_BOOST * 8; g.boost = 50; g.s = 0; g.cars = [car({ s: 150 + i, d: g.d })]; g.cells = [{ id: 7, s: 190 + i, d: g.d }]; run(g, { boost: true }, 0.35);
+    assert.equal(g.smashed, 1); assert.equal(g.cellsTaken, 1);
+    const h = charged(); h.invLevel = 3; h.v = V_BOOST * 8; h.boost = 100; h.s = 0; h.cars = [car({ kind: "ramp", s: 150 + i, d: h.d })]; run(h, { boost: true }, 0.4); assert.equal(h.air, true); assert.equal(h.smashed, 0);
+  }
 });

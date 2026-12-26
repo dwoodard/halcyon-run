@@ -16,14 +16,16 @@ python3 -m http.server 8000
 |---|---|
 | W / S | Throttle, brake |
 | A / D | Lean |
-| Shift | Boost |
+| Shift | Boost, and faster barrel rolls |
 | Space | Hold and let go to jump |
-| In the air | A D spin, W S flip, Q no-hander, E superman |
+| In the air | A D spin, W S flip, Q E barrel roll |
 | Q / E | Tap for a wheelie or stoppie, balance with W S |
 | Rail grind | Jump near the guard rail, balance with A D, Space to jump off |
 | C, M, P | Camera, mute, pause |
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
+
+Tricks also fill the invincibility bar. When it is full, nothing can crash you and your boost speed doubles. Keep boosting to hold it. Do more tricks with boost held to reach levels 2 and 3, and each one doubles your speed again. Level 3 lasts 3 seconds, then you start over.
 
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 

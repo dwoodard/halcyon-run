@@ -130,7 +130,7 @@ export async function loadWorld(scene) {
   const halo = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTexture(128, 64, (g) => {   // tail light bloom that still reads at 300 m
     g.scale(1, 0.5); const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "#ff2a18"); r.addColorStop(0.35, "#7a0c06"); r.addColorStop(1, "#000"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   }) }), haloGeo = new THREE.PlaneGeometry(1, 1).rotateY(-Math.PI / 2), HALO = { sedan: [-2.4, 0.72, 3.4, 1.5], van: [-2.75, 1.3, 3.4, 2], truck: [-5.65, 0.95, 4, 1.8], ramp: [-3.5, 0.6, 4.4, 1.2] };
-  const live = new Map(), free = {};
+  const live = new Map(), free = {}, wrecks = [];
   function build(kind) {
     const g = new THREE.Group(); g.rotation.order = "YZX"; g.userData = { kind, parts: {} };
     for (const a of assets[kind]) {
@@ -155,7 +155,18 @@ export async function loadWorld(scene) {
       if (c.to !== c.lane) g.rotation.y -= Math.sign(c.to - c.lane) * 0.06;
     }
     for (const c of game.cells) { const g = show(c.id, "cell", c.s, c.d); g.rotation.y += time * 2.4; g.position.y += Math.sin(time * 3 + c.id) * 0.1; }
-    for (const [id, g] of live) if (!seen.has(id)) { g.visible = false; g.removeFromParent(); free[g.userData.kind].push(g); live.delete(id); }
+    for (const [id, g] of live) if (!seen.has(id)) {
+      live.delete(id); const side = game.wrecked.get(id); if (side === undefined) { retire(g); continue; }
+      const h = track.heading(game.s), f = game.v * 1.1 + 6, r = side * 13;   // knocked away by an invincible bike: ahead, up and to the side
+      wrecks.push({ g, t: 1.6, side, v: new THREE.Vector3(Math.cos(h) * f + Math.sin(h) * r, 10, -Math.sin(h) * f + Math.cos(h) * r) });
+    }
+  }
+  function retire(g) { g.visible = false; g.removeFromParent(); (free[g.userData.kind] ||= []).push(g); }
+  function updateWrecks(dt) {
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const w = wrecks[i]; w.t -= dt; w.v.y -= 12 * dt; w.g.position.addScaledVector(w.v, dt); w.g.rotation.x += w.side * 6 * dt; w.g.rotation.z += 3 * dt;
+      if (w.t <= 0) { retire(w.g); wrecks.splice(i, 1); }
+    }
   }
 
   // ---- sky dome, ground haze, lights
@@ -186,13 +197,13 @@ export async function loadWorld(scene) {
   const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3)); trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol, 3)); trailGeo.setIndex(trailIdx);
   const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   trail.frustumCulled = false; scene.add(trail);
-  function updateTrail(pos, strength, boost, heading) {
+  function updateTrail(pos, strength, boost, heading, level) {
     const wx = Math.sin(heading) * 0.05, wz = Math.cos(heading) * 0.05;   // flat ribbon, so the chase camera sees its width
     if (!hist.length || hist[0].distanceToSquared(pos) > 0.09) { hist.unshift(pos.clone()); if (hist.length > TN) hist.pop(); } else hist[0].copy(pos);
     for (let i = 0; i < TN; i++) {
       const p = hist[Math.min(i, hist.length - 1)], f = (1 - i / (TN - 1)) ** 1.6 * strength;
       trailPos.set([p.x - wx, p.y, p.z - wz, p.x + wx, p.y, p.z + wz], i * 6);
-      for (const o of [0, 3]) trailCol.set(boost ? [f * 0.1, f * 0.5, f * 1.1] : [f * 0.75, f * 0.015, f * 0.01], i * 6 + o);
+      for (const o of [0, 3]) trailCol.set(level ? INV_COLORS[level - 1].map((c) => c * f) : boost ? [f * 0.1, f * 0.5, f * 1.1] : [f * 0.75, f * 0.015, f * 0.01], i * 6 + o);
     }
     trailGeo.attributes.position.needsUpdate = trailGeo.attributes.color.needsUpdate = true;
   }
@@ -215,14 +226,14 @@ export async function loadWorld(scene) {
     burst,
     reset(game) {
       track = game.track; hist.length = 0;
-      for (const g of live.values()) { g.removeFromParent(); free[g.userData.kind].push(g); } live.clear();   // ids start over with each game
+      for (const g of live.values()) { g.removeFromParent(); free[g.userData.kind].push(g); } live.clear(); for (const w of wrecks.splice(0)) retire(w.g);   // ids start over with each game
       for (const c of chunks.values()) for (const m of c.meshes) { m.geometry.dispose(); m.removeFromParent(); }
       for (const g of gates.values()) g.removeFromParent(); chunks = new Map(); gates = new Map();
     },
     neon: pal.neon,
     update(game, time, dt, camera, bikePos, tailWorld) {
-      updateRoad(game.s); sync(game, time); updateSparks(dt);
-      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1), game.boosting, track.heading(game.s));
+      updateRoad(game.s); sync(game, time); updateWrecks(dt); updateSparks(dt);
+      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1), game.boosting, track.heading(game.s), game.invLevel);
       const want = PALETTES[(game.sector - 1) % PALETTES.length]; for (const k in pal) pal[k].lerp(want[k], Math.min(1, dt * 1.2));
       for (const m of neonMats) { m.emissive.copy(pal.neon); if (m !== railMat) m.color.copy(pal.neon); }
       scene.fog.color.copy(pal.fog); sky.material.uniforms.fogC.value.copy(pal.fog); sky.material.uniforms.glow.value.copy(pal.glow);
@@ -235,4 +246,5 @@ export async function loadWorld(scene) {
     },
   };
 }
+const INV_COLORS = [[1.1, 0.7, 0.15], [1.1, 0.2, 0.75], [0.6, 0.35, 1.2]];   // gold, pink, violet: one per invincibility level
 const WARM = new THREE.Color(0xffc080);

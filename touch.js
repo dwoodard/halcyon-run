@@ -3,7 +3,7 @@
 
 // Pure: turns stick and buttons into the same input object the keyboard makes. stick x: + right, y: + up, both -1..1.
 export function mapTouch({ x = 0, y = 0, boost = false, jump = false, q = false, e = false }, game) {
-  const past = (v, t) => (v > t ? 1 : v < -t ? -1 : 0), out = { steer: 0, gas: false, brake: false, boost, jump, nohands: q, superman: e };
+  const past = (v, t) => (v > t ? 1 : v < -t ? -1 : 0), out = { steer: 0, gas: false, brake: false, boost, jump, roll: (e ? 1 : 0) - (q ? 1 : 0) };
   if (game.air) { out.steer = past(x, 0.5); out.gas = past(y, 0.5) > 0; out.brake = past(y, 0.5) < 0; }   // spin and flip are on or off
   else if (game.grind) out.steer = past(x, 0.3);
   else {
@@ -29,6 +29,7 @@ const CSS = `
   .touch #tl { left: var(--l); top: var(--t); } .touch #tr { right: calc(var(--r) + 112px); top: var(--t); } .touch #gate { display: none; }
   .touch #br { right: calc(var(--r) + 112px); top: calc(var(--t) + 26px); bottom: auto; display: flex; gap: 5px; align-items: baseline; } .touch #br .small { margin: 0; }
   .touch #bars { left: 50%; bottom: auto; top: var(--t); width: 24vw; transform: translateX(-50%); } .touch .lab { font-size: 12px; } .touch .bar { height: 8px; margin-top: 3px; }
+  .touch #invLab { height: 14px; } .touch #invBar { margin: 2px 0 3px; } .touch #bars.on #invLab, .touch #bars.dying #invLab { font-size: 12px; } .touch #bars.on #invBar, .touch #bars.dying #invBar { height: 8px; margin-bottom: 3px; } .touch #pips { gap: 2px; margin: 0 auto 3px 6px; } .touch #pips i { width: 9px; height: 5px; }
   .touch .big { font-size: 24px; } .touch #speed { font-size: 26px; } .touch .small { font-size: 12px; margin-top: 3px; }
   .touch #toast { font-size: 22px; top: 20%; } .touch #chain { bottom: 5%; width: 30vw; } .touch #names { font-size: 14px; } .touch #total, .touch #chain.banked #total { font-size: 26px; } .touch #window { width: 130px; }
   .touch #meter { width: 150px; margin: -6px -75px; } .touch #meter.up { transform: translateX(-120px) rotate(-90deg); }
@@ -49,7 +50,7 @@ export function mountTouch(hooks) {
   const pauseB = icon("pause", "Pause", "M8 5v14M16 5v14"), camB = icon("cam", "Change camera", "M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7");
   const knob = el("i"), stick = el("div", { id: "t-stick" }, knob), root = el("div", { id: "touch" }, stick, ...Object.values(pad), camB, pauseB);
   document.getElementById("menu").before(root);
-  const help = el("p", { id: "t-help" }); help.innerHTML = "<b>Left thumb</b> leans, and pulls down to brake. In the air it spins and flips. In a wheelie it balances.<br><b>Right thumb</b> jumps, boosts and does tricks. The throttle is automatic.";
+  const help = el("p", { id: "t-help" }); help.innerHTML = "<b>Left thumb</b> leans, and pulls down to brake. In the air it spins and flips. In a wheelie it balances.<br><b>Right thumb</b> jumps, boosts and does tricks. Hold BOOST in a roll to spin faster. The throttle is automatic.";
   const mute = el("button", { id: "t-mute", type: "button", textContent: "Mute" }), go = document.getElementById("go"), row = el("div", { id: "t-row" }); go.before(row); row.append(go, mute); row.after(help);
   document.body.append(el("div", { id: "t-turn" }, el("i"), "Turn your phone sideways"));
   mute.onclick = () => { mute.textContent = hooks.mute() ? "Unmute" : "Mute"; };
@@ -81,7 +82,7 @@ export function mountTouch(hooks) {
   return {
     release,
     input(game) {
-      label(pad.q, game.air ? "NO-HANDER" : "WHEELIE"); label(pad.e, game.air ? "SUPERMAN" : "STOPPIE");
+      label(pad.q, game.air ? "ROLL LEFT" : "WHEELIE"); label(pad.e, game.air ? "ROLL RIGHT" : "STOPPIE");
       const now = { ...s }; for (const n of tapped) now[n] = true; tapped.clear(); return mapTouch(now, game);
     },
   };

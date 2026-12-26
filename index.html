@@ -21,6 +21,13 @@
   #bars { left: 28px; bottom: 28px; width: min(340px, 45vw); }
   .bar { height: 12px; background: #ffffff1f; border-radius: 3px; overflow: hidden; margin-top: 5px; } .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: var(--neon); }
   .lab { font-size: 13px; color: #b4bfd4; display: flex; justify-content: space-between; }
+  /* invincibility meter */
+  #invLab { height: 20px; align-items: flex-end; } #invBar { margin: 4px 0 8px; } #invBar i { background: #ffd24a8c; border-radius: 3px; }
+  #bars.on, #aura.on { --lv: #ffd24a; --from: #ffb020; --to: #fff2b8; } #bars.l2, #aura.l2 { --lv: #ff7ad9; --from: #ff3fc0; --to: #ffc4ee; } #bars.l3, #aura.l3 { --lv: #c9a6ff; --from: #8a4dff; --to: #fff; } #bars.dying { --lv: #ff8a78; } #aura.dying { --from: #ff4a2e; }
+  #invText { white-space: nowrap; } #pips { display: none; gap: 4px; margin: 0 auto 4px 14px; } #pips i { width: 20px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--lv) var(--p, 0%), #ffffff33 var(--p, 0%)); } #bars.on #pips, #bars.dying #pips { display: flex; }
+  #bars.on #invLab, #bars.dying #invLab { font-size: 17px; font-weight: 700; font-style: italic; color: var(--lv); } #bars.on #invBar, #bars.dying #invBar { height: 16px; margin-bottom: 4px; overflow: visible; }
+  #bars.on #invBar i { background: linear-gradient(90deg, var(--from), var(--to)); box-shadow: 0 0 18px var(--lv); } #bars.dying #invBar i { background: #ff4a2e; box-shadow: 0 0 18px #ff4a2e99; }
+  #aura { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(transparent 55%, color-mix(in srgb, var(--from, #ffb020) 40%, transparent)); } body.play #aura.on { opacity: 1; } body.play #aura.dying { opacity: .5; }
   #toast { left: 0; right: 0; top: 24%; text-align: center; font-size: 34px; font-weight: 800; font-style: italic; opacity: 0; } body.play #toast.on { opacity: 1; transition: none; }
   #chain { left: 50%; bottom: 13%; transform: translateX(-50%); width: min(680px, 60vw); text-align: center; font-weight: 800; font-style: italic; }
   #names { font-size: 21px; line-height: 1.25; } #total { font-size: 38px; color: var(--neon); line-height: 1.15; } #window { height: 4px; width: 220px; margin: 6px auto 0; background: #fff; transform-origin: center; }
@@ -42,9 +49,10 @@
 </head>
 <body>
 <div id="flash"></div>
+<div id="aura"></div>
 <div class="hud" id="tl"><div class="big" id="score">0</div><div class="small" id="best"></div></div>
 <div class="hud" id="tr"><div class="big" id="sector">Sector 1</div><div class="small" id="gate"></div></div>
-<div class="hud" id="bars"><div class="lab"><span>Boost</span></div><div class="bar" id="boostBar"><i></i></div></div>
+<div class="hud" id="bars"><div class="lab" id="invLab"><span>Invincible</span><span id="pips"><i></i><i></i><i></i></span><span id="invText"></span></div><div class="bar" id="invBar"><i></i></div><div class="lab"><span>Boost</span></div><div class="bar" id="boostBar"><i></i></div></div>
 <div class="hud" id="br"><div class="big" id="speed">0</div><div class="small">km/h</div></div>
 <div class="hud" id="toast" role="status"></div>
 <div class="hud" id="meter" hidden><i></i></div>
@@ -53,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>A D spin · W S flip · Q no-hander · E superman</dd><dt>Tap Q or E</dt><dd>Wheelie or stoppie: links tricks, balance with W S</dd><dt>Hop onto a rail</dt><dd>Grind: balance with A D, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>W / ↑</dt><dd>Throttle</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>A D spin · W S flip · Q E barrel roll (hold Shift to roll faster)</dd><dt>Tap Q or E</dt><dd>Wheelie or stoppie: links tricks, balance with W S</dd><dt>Hop onto a rail</dt><dd>Grind: balance with A D, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -62,7 +70,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { Game, pilot, SECTOR, CHAIN_TIME } from "./sim.js";
+import { Game, pilot, SECTOR, CHAIN_TIME, INV_TIME, INV_LEVELS } from "./sim.js";
 import { loadBike } from "./bike.js";
 import { loadWorld } from "./world.js";
 import { createAudio } from "./audio.js";
@@ -96,7 +104,7 @@ Top speed ${Math.round(game.topSpeed * 3.6)} km/h`;
 addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
 
-const KEY = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyQ: "nohands", KeyE: "superman" };
+const KEY = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyQ: "rollL", KeyE: "rollR" };
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); }
@@ -108,7 +116,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => held.delete(e.code)); addEventListener("blur", () => held.clear());   // focus can flicker (overlays, extensions), so only a hidden tab pauses
  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
-function input() { if (touch && !held.size) return touch.input(game); const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, nohands: !!k.nohands, superman: !!k.superman }; }
+function input() { if (touch && !held.size) return touch.input(game); const k = {}; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, roll: (k.rollR ? 1 : 0) - (k.rollL ? 1 : 0) }; }
 
 // ---- HUD
 let trickT = 0, toastT = 0, flash = 0, shake = 0;
@@ -129,6 +137,11 @@ function hud(dt) {
   $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
   $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
   $("speed").textContent = Math.round(game.v * 3.6); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
+  const dying = game.invOn && game.invLevel < INV_LEVELS && !(game.boosting && game.accel >= 0), cls = game.invOn ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls}`; $("aura").className = cls;
+  $("invBar").firstChild.style.transform = `scaleX(${game.inv})`;
+  const left = `${(game.inv * INV_TIME).toFixed(1)} s`, last = game.invLevel === INV_LEVELS;   // phones have no room for the words
+  $("invText").textContent = !game.invOn ? `${Math.floor(game.inv * 100)}%` : dying ? (touch ? left : `${game.boostKey ? "Do a trick" : "Hold Shift"}  ${left}`) : last ? (touch ? left : `Max level  ${left}`) : touch ? "" : "Keep boosting";
+  [...$("pips").children].forEach((e, i) => e.style.setProperty("--p", `${100 * (i < game.invLevel ? 1 : i === game.invLevel ? game.invNext : 0)}%`));
   document.documentElement.style.setProperty("--neon", `#${world.neon.getHexString()}`);
 }
 
@@ -145,6 +158,8 @@ function events() {
     if (e.type === "near") toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
     if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
+    if (e.type === "invincible") { toast(e.level > 1 ? `Level ${e.level}: speed ×${2 ** e.level}` : "Invincible"); world.burst(tmp.copy(p).setY(p.y + 0.6), 90, [0xffc040, 0xff5fd2, 0xa070ff][e.level - 1], fwd.clone().multiplyScalar(game.v), 9); }
+    if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);
     if (e.type === "sector") toast(`Sector ${e.sector}`);
@@ -152,7 +167,7 @@ function events() {
 }
 function placeCamera(dt, p) {
   camD += (game.d - camD) * (snapCam ? 1 : Math.min(1, dt * 7));
-  const rush = clamp(game.v / 72, 0, 1.3), T = game.track; let fov = 52 + rush * 20 + (game.boosting ? 9 : 0), roll = game.lean * 0.16;
+  const rush = clamp(game.v / 72, 0, 1.3), T = game.track; let fov = 52 + rush * 20 + (game.boosting ? 9 + 4 * game.invLevel : 0), roll = game.lean * 0.16;
   if (state !== "play" && !params.has("chase")) {   // title: slow orbit ahead of the bike
     const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
   } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
@@ -177,7 +192,7 @@ function frame() {
     bike.vehicle.position.set(p.x, p.y + game.z, p.z); bike.vehicle.rotation.set(0, p.h - Math.atan2(game.vd, Math.max(game.v, 8)) * 0.8, Math.atan(p.slope));
     bike.vehicle.visible = game.safeT <= 0 || game.time < 2.1 || Math.floor(time * 12) % 2 === 0;   // blink while protected after a crash
     fwd.set(Math.cos(p.h), 0, -Math.sin(p.h));
-    bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
+    bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
     placeCamera(dt, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld); events(); hud(dt);

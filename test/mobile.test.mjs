@@ -31,7 +31,7 @@ test("two thumbs work together, and lifting one leaves the other alone", { skip 
 });
 test("jump, backflip with the stick, and land", { skip }, async () => {
   await page.js("__run.game.d = 0; __run.game.vd = 0; 0"); await press(2, "t-jump"); await sleep(600); await up(2); await page.until("__run.game.air"); await sleep(60);
-  assert.equal(await page.js("document.getElementById('t-q').textContent"), "NO-HANDER");
+  assert.equal(await page.js("document.getElementById('t-q').textContent"), "ROLL LEFT");
   await down(1, 200, 200); await move(1, 200, 256); await page.until("__run.game.flip > 4.2"); await up(1); await page.until("!__run.game.air"); assert.deepEqual(await page.js("[__run.game.crashes, __run.game.chain?.names.join()]"), [0, "Backflip"]);
 });
 test("a tap shorter than a frame still starts a wheelie", { skip }, async () => {
@@ -48,7 +48,7 @@ test("turning to portrait pauses and asks to turn back", { skip }, async () => {
 });
 test("on every screen size the buttons are big enough, on screen, and clear of each other and the displays", { skip }, async () => {
   // fill the displays with their longest realistic content first
-  await page.js("__run.game.score = 1234567; __run.game.sector = 12; __run.game.s = 22500; 0");
+  await page.js("(()=>{const g=__run.game,step=g.step;g.step=function(c,dt){Object.assign(g,{inv:.8,invOn:true,invLevel:2,invNext:.5});step.call(g,c,dt)}})(); __run.game.score = 1234567; __run.game.sector = 12; __run.game.s = 22500; 0");
   for (const [name, [w, h]] of Object.entries(SIZES)) {
     await size(w, h); await sleep(250);
     const bad = await page.js(`(() => {
@@ -56,6 +56,7 @@ test("on every screen size the buttons are big enough, on screen, and clear of e
       const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { id, l: r.left, t: r.top, r: r.right, b: r.bottom }; }, out = [];
       const buttons = ["t-jump", "t-boost", "t-q", "t-e", "t-pause", "t-cam"].map(box), all = [...buttons, ...["t-stick", "tl", "tr", "br", "bars", "chain"].map(box)];
       for (const b of all) if (b.l < 0 || b.t < 0 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) out.push(b.id + " off screen");
+      const words = box("invText"), bars = box("bars"); if (!document.getElementById("invText").textContent || words.b - words.t > 18 || words.t < bars.t - 2 || words.r > bars.r + 1 || words.l < box("pips").r) out.push("invText does not fit");
       for (const b of buttons) if (b.r - b.l < 44 || b.b - b.t < 44) out.push(b.id + " too small");
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5) out.push(a.id + " overlaps " + b.id); }
       return out; })()`);

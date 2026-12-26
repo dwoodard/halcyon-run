@@ -24,7 +24,7 @@ test("wheelies balance with up and down, rails with left and right", () => {
   assert.deepEqual(pick(mapTouch({}, manual), "gas", "brake"), [false, false]); assert.equal(mapTouch({ y: 0.5 }, manual).gas, true); assert.equal(mapTouch({ y: -0.5 }, manual).brake, true);
   assert.equal(mapTouch({ x: -0.5 }, rail).steer, -1);
 });
-test("buttons map to jump, boost and the two trick keys", () => assert.deepEqual(pick(mapTouch({ jump: true, boost: true, q: true, e: true }, ground), "jump", "boost", "nohands", "superman"), [true, true, true, true]));
+test("buttons map to jump, boost and the two trick keys", () => assert.deepEqual(pick(mapTouch({ jump: true, boost: true, q: true }, ground), "jump", "boost", "roll"), [true, true, -1]) || assert.equal(mapTouch({ e: true }, ground).roll, 1));
 test("played: a ramp backflip lands, and the automatic throttle does not flip the bike", () => {
   const ramp = (g) => ({ id: 1, kind: "ramp", lane: 1, to: 1, s: g.s + 60, d: laneD(1), v: 28, ahead: true, blink: 0, turnT: 0, tint: 0 });
   const g = empty(); g.cars = [ramp(g)]; assert.equal(run(g, (x) => ({ y: x.air && x.flip < TAU * 0.7 ? -1 : 0 }), 5).find((e) => e.type === "land")?.run, "Backflip"); assert.equal(g.crashes, 0);
@@ -33,4 +33,8 @@ test("played: a ramp backflip lands, and the automatic throttle does not flip th
 test("played: tap for a wheelie, balance it, set it down, chain banks", () => {
   const g = empty(); run(g, { q: true }, 0.05); assert.equal(g.manual, "Wheelie"); run(g, (x) => ({ y: x.bal > 0.08 ? -0.7 : x.bal < -0.08 ? 0.7 : 0 }), 5); assert.equal(g.manual, "Wheelie");
   run(g, { q: true }, 0.05); assert.equal(g.manual, null); assert.ok(run(g, {}, 3).some((e) => e.type === "bank"));
+});
+test("played: the trick buttons barrel roll in the air, and boost makes it faster", () => {
+  const turned = (o) => { const g = empty(); g.boost = 100; run(g, {}, 0.05); g.launch(8, false); run(g, o, 0.3); return g.roll; };
+  assert.ok(turned({ q: true }) < -1.5); assert.ok(turned({ e: true }) > 1.5); assert.ok(turned({ e: true, boost: true }) > turned({ e: true }) * 2);
 });
