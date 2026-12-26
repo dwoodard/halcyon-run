@@ -20,9 +20,12 @@ python3 -m http.server 8000
 | Space | Hold and let go to jump |
 | W | Go invincible, once a level is stored |
 | In the air | ← → spin, ↑ ↓ flip, A D barrel roll |
-| A / D | Tap for a wheelie or stoppie, balance with ↑ ↓ |
+| Quick ↓ ↑ | Wheelie, balance with ↑ ↓ and lean on ↓ to set it down |
+| Quick ↑ ↓ | Stoppie, which slowly slows you down, balance with ↑ ↓ and lean on ↑ to set it down |
 | Rail grind | Jump near the guard rail, balance with ← →, Space to jump off |
 | C, M, P | Camera, mute, pause |
+
+Lose the balance in a wheelie or stoppie and the wheel just drops back down. You only crash by leaning further over at the very edge.
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
@@ -51,7 +54,7 @@ The browser tests need Chrome. `test/desktop.test.mjs` compares the desktop keys
 ## Files
 
 - `touch.js`: the mobile controls. Desktop never loads it.
-- `halo.js`: the desktop HUD around the bike. Phones never load it.
+- `halo.js`: the desktop HUD under the bike and the marks on the cars. Phones never load it.
 
 - `tune.js`: the gap camera sliders, loaded only with `?tune`.
 - `sim.js`: the rules and all tuning numbers, with no rendering. Tests are in `sim.test.mjs`.

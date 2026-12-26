@@ -7,6 +7,8 @@ const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 // ramp truck deck: rises from z0 at the tail (x0) to z1 at the lip (x1), measured from the truck centre
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
+export const NOSE_SLOW = 4;   // m/s lost per second in a stoppie, the whole way
+export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points per level; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
 export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_FILL = 8, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up; GAP_FILL: boost per second for riding the lit road to a gap
@@ -58,7 +60,7 @@ export class Game {
       time: 0, s: 0, d: laneD(1), v: 24, vd: 0, lean: 0, accel: 0, steer: 0,
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
-      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, wantBurst: false, wasBurst: false, smashed: 0, wrecked: new Map(),
+      inv: 0, invOn: false, invLevel: 0, stored: 0, kept: 0, coast: false, wantBurst: false, wasBurst: false, smashed: 0, wrecked: new Map(),
       shots: [], squeeze: null, slowId: null, threading: null, filling: false, danger: null, weave: null, weaveT: 0, weaveGaps: 0, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
@@ -125,22 +127,29 @@ export class Game {
   // itself, faster the longer this chain has been balancing. Wheelie and stoppie: gas pushes it up, brake pulls it down.
   // Grind: steering moves it. Falling to the safe side just ends the move, falling to the other side is a bail.
   startBalance(kind, side = 0) {
-    this.manual = side ? null : kind; this.grind = side; this.balT = 0; this.bal = (this.rand() - 0.5) * 0.3; this.phase = this.rand() * TAU; this.armed = {}; this.counted = false; this.held = 0;
+    this.manual = side ? null : kind; this.grind = side; this.balT = 0; this.bal = (this.rand() - 0.5) * 0.3; this.phase = this.rand() * TAU; this.armed = {}; this.counted = false; this.held = 0; this.tip = 0;
     if (side) { this.trick(kind, 200); this.counted = true; this.emit("grind", { side }); }
   }
   endBalance() { this.manual = null; this.grind = 0; if (this.chain) this.chain.t = CHAIN_TIME; }
   balance(input, dt) {
     const kind = this.manual || "Rail grind", keys = { up: this.grind ? input.steer > 0 : input.gas, down: this.grind ? input.steer < 0 : input.brake };
     for (const k in keys) { if (!keys[k]) this.armed[k] = true; keys[k] &&= !!this.armed[k]; }
+    const safe = this.manual === "Wheelie" ? -1 : 1, out = !this.grind && (safe < 0 ? keys.down : keys.up);   // coming out is meant to be easy: the key that sets the wheel down pulls hard, needs only a little past level, and always saves a tip
     this.balT += dt; if (this.chain) this.chain.strain += dt;
     const hard = Math.min(1.6, (this.chain ? this.chain.strain : this.balT) * 0.07), wobble = Math.sin(this.time * 2.3 + this.phase) + 0.6 * Math.sin(this.time * 5.1 + this.phase * 2);
-    this.bal += (this.bal * (0.9 + hard) + wobble * (0.3 + 0.25 * hard) + ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)) * (2.4 + hard)) * dt;
+    this.bal += (this.bal * (0.9 + hard) + wobble * (0.3 + 0.25 * hard) + ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)) * (2.4 + hard) * (out ? 1.8 : 1)) * dt;
     this.boost = Math.min(100, this.boost + (this.grind ? 10 : 6) * dt);
     // a manual joins the chain once it has been held for a moment, so tapping the key is not a trick
     this.held += dt; if (!this.counted && this.held > 0.5) { this.trick(kind, 100); this.counted = true; }
     if (this.counted && this.chain) { const pts = (this.grind ? 220 : 120) * dt; this.chain.pts += pts; this.earnInv(pts); }
+    if (out && this.bal * safe > 0.3) { this.endBalance(); this.coast = safe < 0; return; }
+    if (out) this.bal = clamp(this.bal, -0.98, 0.98);
     if (Math.abs(this.bal) >= 1) {
-      const bad = this.grind || (this.manual === "Wheelie" ? 1 : -1);   // over the back, over the bars, off the outside of the rail
+      const bad = this.grind || -safe;   // over the back, over the bars, off the outside of the rail
+      if (!this.grind && Math.sign(this.bal) === bad && !this.invOn) {   // a lost wheelie favours the rider: the wheel drops back down. Only leaning further over, and keeping at it, is a crash
+        if (!(safe < 0 ? keys.up : keys.down)) { this.endBalance(); this.emit("wobble"); return; }
+        this.bal = 0.99 * bad; if ((this.tip += dt) < TIP_GRACE) return;
+      }
       if (Math.sign(this.bal) === bad && !this.invOn) this.crash({ v: this.v }, true);
       else if (this.grind) this.hopOff(1.5); else this.endBalance();
     } else if (this.manual && this.v < 8) this.endBalance();
@@ -193,11 +202,12 @@ export class Game {
   }
 
   // input: { steer -1..1 (+ right), gas, brake, boost, jump, roll -1..1 (+ right), nohands, superman }. On the
-  // ground a tap of roll left or nohands starts or ends a wheelie, and a tap of roll right or superman a stoppie.
+  // ground a tap of wheelie or nohands starts or ends a wheelie, and a tap of stoppie or superman a stoppie.
   step(input, dt) {   // very fast rides are cut into short steps, so the bike cannot jump past a car, a cell or a ramp
     const n = Math.max(1, Math.ceil(this.v * dt / 2)); for (let i = 0; i < n; i++) this.tick(input, dt / n);
   }
   tick(input, dt) {
+    if (!input.brake) this.coast = false; else if (this.coast) input = { ...input, brake: false };   // the press that set a wheelie down is not also the brake
     this.time += dt; this.askBurst(!!input.burst && !this.wasBurst); this.wasBurst = !!input.burst;
     const down = { left: input.steer < 0, right: input.steer > 0, gas: input.gas, brake: input.brake, rollL: input.roll < 0, rollR: input.roll > 0 };
     for (const k in down) this.holds[k] = down[k] ? (this.holds[k] || 0) + dt : 0;
@@ -207,14 +217,16 @@ export class Game {
     // speed
     const v0 = this.v;
     const wasBoosting = this.boosting;
-    this.boosting = !!(power && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
+    const nose = this.manual === "Stoppie" && !this.invOn;   // the front brake is on, so no boost
+    this.boosting = !!(power && !nose && (input.boost || this.invOn) && (this.air || this.manual || this.grind || !input.brake) && (this.invOn || this.boost > (wasBoosting ? 0 : 10)));
     if (this.boosting && !wasBoosting) this.emit("boost");
     const surge = this.invOn && this.boosting ? 1 + (INV_SPEED[this.invLevel - 1] - 1) * Math.min(1, this.burstLeft) : 1, top = V_BOOST * surge;
     if (this.crashT <= 0 && this.v > top) this.v = Math.max(top, this.v - Math.max(35, (this.v - V_BOOST) / 0.3) * dt);   // a burst slows down over its last second
     if (this.crashT > 0) {
       this.v = Math.max(0, this.v - 60 * dt); this.crashT -= dt;
       if (this.crashT <= 0) this.respawn();
-    } else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
+    } else if (nose) this.v = Math.max(0, this.v - NOSE_SLOW * dt);
+    else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
       if (this.grind) this.v = near(this.v, Math.max(this.v, V_MAX), 5 * dt);
     } else if (input.brake && !this.air && !this.manual && !this.grind) this.v = Math.max(0, this.v - 33.8 * dt);
     else if (this.boosting) { this.v = Math.max(this.v, Math.min(top, this.v + (this.invOn ? 40 : 26) * surge * dt)); if (!this.invOn) this.boost = Math.max(0, this.boost - 26 * dt); }
@@ -245,7 +257,7 @@ export class Game {
     const ds = this.v * dt / (1 - this.d * k); this.s += ds;
 
     // stunts: hold jump to load the suspension, let go to pop
-    const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!input.nohands || down.rollL, keyE = !!input.superman || down.rollR, tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
+    const grounded = !this.air && !this.ramp && this.crashT <= 0, keyQ = !!(input.nohands || input.wheelie), keyE = !!(input.superman || input.stoppie), tapQ = keyQ && !this.wasManual, tapE = keyE && !this.wasNose;
     this.wasManual = keyQ; this.wasNose = keyE;
     if (this.air) this.fly(input, dt);
     else if (grounded && input.jump) this.charge = Math.min(1, this.charge + dt / 0.5);
@@ -494,6 +506,14 @@ export class Game {
     this.cars = this.cars.filter((c) => Math.abs(c.s - this.s) > 45);
     this.v = 24; this.safeT = 2.5; this.crashT = 0; this.lean = 0; this.d = clamp(this.d, -6, 6); this.emit("respawn");
   }
+}
+
+// A quick down-up on the throttle and brake keys is a wheelie, a quick up-down a stoppie. Only presses count, and only two in a row
+// within FLICK ms, so braking and then getting back on the throttle is not one. press takes +1 for up, -1 for down, and gives back
+// 1 for a wheelie, -1 for a stoppie, 0 for neither.
+export const FLICK = 260;
+export class Flick {
+  press(dir, ms) { const p = this.last, hit = !!p && p.dir === -dir && ms - p.ms <= FLICK; this.last = hit ? null : { dir, ms }; return hit ? dir : 0; }
 }
 
 // Autopilot for the title screen and for balance tests: picks the line with the best mix of free road and energy cells.

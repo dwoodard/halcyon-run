@@ -30,7 +30,7 @@ export function createAudio() {
     squeeze: () => { hiss(2600, 180, 1, 1, -1); hiss(2600, 180, 1, 1, 1); }, gap: () => [587, 880, 1175].forEach((f, i) => tone("triangle", f, f * 1.01, 0.35, 0.22, i * 0.06)),
     near: (e) => hiss(1800, 300, 0.4, 0.9, e.side), cell: () => { tone("sine", 660, 670, 0.12, 0.25); tone("sine", 990, 1000, 0.22, 0.25, 0.08); },
     crash: () => { hiss(900, 80, 1.1, 1.6); tone("square", 130, 35, 0.6, 0.35); }, scrape: (e) => hiss(3200, 2200, 0.35, 0.6, e.side),
-    launch: (e) => { hiss(300, 2200, e.ramp ? 0.7 : 0.35, 0.7); tone("triangle", 160, e.ramp ? 620 : 380, 0.4, 0.2); }, touch: () => hiss(500, 120, 0.2, 0.7),
+    launch: (e) => { hiss(300, 2200, e.ramp ? 0.7 : 0.35, 0.7); tone("triangle", 160, e.ramp ? 620 : 380, 0.4, 0.2); }, touch: () => hiss(500, 120, 0.2, 0.7), wobble: () => { hiss(500, 90, 0.3, 0.9); tone("triangle", 330, 311, 0.25, 0.2); },
     land: (e) => { hiss(500, 90, 0.3, 1); (e.sketchy ? [330, 311] : [523, 784, 1175]).forEach((f, i) => tone("triangle", f, f * 1.01, 0.3, 0.24, i * 0.07)); }, bounce: () => tone("sine", 150, 520, 0.3, 0.4),
     grind: (e) => { hiss(4200, 2600, 0.6, 0.8, e.side); tone("square", 900, 420, 0.25, 0.06); },
     bank: (e) => { const n = Math.min(6, 2 + e.mult); for (let i = 0; i < n; i++) tone("triangle", 440 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12), 440 * 2 ** ([0, 4, 7, 12, 16, 19][i] / 12) * 1.005, 0.35, 0.2, i * 0.06); },

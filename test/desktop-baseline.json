@@ -14,23 +14,22 @@
   },
   "br": {
    "display": "block",
-   "right": "342px",
-   "bottom": "26px"
+   "bottom": "20px",
+   "width": "220px"
   },
   "bars": {
    "display": "block",
-   "left": "0px",
-   "bottom": "633px",
+   "bottom": "0px",
    "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "82.2812px"
+   "top": "185px"
   },
   "chain": {
    "display": "flex",
-   "bottom": "30px",
-   "width": "460px"
+   "bottom": "558.703px",
+   "width": "614.391px"
   },
   "meter": {
    "display": "none",
@@ -64,7 +63,7 @@
   },
   "speed": {
    "display": "block",
-   "fontSize": "76px"
+   "fontSize": "88px"
   },
   "names": {
    "display": "block",
@@ -72,7 +71,7 @@
   },
   "total": {
    "display": "block",
-   "fontSize": "48px"
+   "fontSize": "42px"
   },
   "sector": {
    "display": "block",
@@ -83,11 +82,11 @@
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "none",
-   "height": "12px"
+   "display": "block",
+   "height": "14px"
   }
  },
- "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanWGo invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses themSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
+ "help": "↑ ↓ · ShiftThrottle, brake · boost← →LeanWGo invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses themSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Quick ↓ ↑Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offRoad arrowsA gap between two cars: get the arrows to light up. Gold means boost to make itRed laneYou are about to hit that car: swerve where the white arrow pointsC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
   "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain DIV#lock DIV#threat DIV#safe DIV#shot DIV#clear MAIN#menu SCRIPT",
@@ -103,23 +102,22 @@
   },
   "br": {
    "display": "block",
-   "right": "342px",
-   "bottom": "26px"
+   "bottom": "20px",
+   "width": "220px"
   },
   "bars": {
    "display": "block",
-   "left": "0px",
-   "bottom": "633px",
+   "bottom": "0px",
    "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "82.2812px"
+   "top": "185px"
   },
   "chain": {
    "display": "flex",
-   "bottom": "30px",
-   "width": "460px"
+   "bottom": "558.703px",
+   "width": "614.391px"
   },
   "meter": {
    "display": "none",
@@ -153,7 +151,7 @@
   },
   "speed": {
    "display": "block",
-   "fontSize": "76px"
+   "fontSize": "88px"
   },
   "names": {
    "display": "block",
@@ -161,7 +159,7 @@
   },
   "total": {
    "display": "block",
-   "fontSize": "48px"
+   "fontSize": "42px"
   },
   "sector": {
    "display": "block",
@@ -172,14 +170,23 @@
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "none",
-   "height": "12px"
+   "display": "block",
+   "height": "14px"
   }
  },
  "keys": {
   "none": {
    "steer": 0,
    "gas": false,
+   "brake": false,
+   "boost": false,
+   "jump": false,
+   "burst": false,
+   "roll": 0
+  },
+  "ArrowUp": {
+   "steer": 0,
+   "gas": true,
    "brake": false,
    "boost": false,
    "jump": false,
@@ -195,28 +202,10 @@
    "burst": true,
    "roll": 0
   },
-  "ArrowUp": {
-   "steer": 0,
-   "gas": true,
-   "brake": false,
-   "boost": false,
-   "jump": false,
-   "burst": false,
-   "roll": 0
-  },
   "KeyS": {
    "steer": 0,
    "gas": false,
    "brake": false,
-   "boost": false,
-   "jump": false,
-   "burst": false,
-   "roll": 0
-  },
-  "ArrowDown": {
-   "steer": 0,
-   "gas": false,
-   "brake": true,
    "boost": false,
    "jump": false,
    "burst": false,
@@ -302,6 +291,15 @@
    "jump": false,
    "burst": false,
    "roll": 0
+  },
+  "ArrowDown": {
+   "steer": 0,
+   "gas": false,
+   "brake": true,
+   "boost": false,
+   "jump": false,
+   "burst": false,
+   "roll": 0
   }
  },
  "pause": {
@@ -319,23 +317,22 @@
   },
   "br": {
    "display": "block",
-   "right": "342px",
-   "bottom": "26px"
+   "bottom": "20px",
+   "width": "220px"
   },
   "bars": {
    "display": "block",
-   "left": "0px",
-   "bottom": "633px",
+   "bottom": "0px",
    "width": "0px"
   },
   "toast": {
    "display": "block",
-   "top": "82.2812px"
+   "top": "185px"
   },
   "chain": {
    "display": "flex",
-   "bottom": "30px",
-   "width": "460px"
+   "bottom": "558.703px",
+   "width": "614.391px"
   },
   "meter": {
    "display": "none",
@@ -369,7 +366,7 @@
   },
   "speed": {
    "display": "block",
-   "fontSize": "76px"
+   "fontSize": "88px"
   },
   "names": {
    "display": "block",
@@ -377,7 +374,7 @@
   },
   "total": {
    "display": "block",
-   "fontSize": "48px"
+   "fontSize": "42px"
   },
   "sector": {
    "display": "block",
@@ -388,8 +385,8 @@
    "fontSize": "14px"
   },
   "boostBar": {
-   "display": "none",
-   "height": "12px"
+   "display": "block",
+   "height": "14px"
   }
  }
 }

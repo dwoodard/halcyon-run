@@ -62,7 +62,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Quick ↓ ↑</dt><dd>Wheelie. Quick ↑ ↓ is a stoppie. Both link tricks: balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -71,7 +71,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { Game, pilot, SECTOR, CHAIN_TIME, INV_LEVELS } from "./sim.js";
+import { Game, Flick, pilot, SECTOR, CHAIN_TIME, INV_LEVELS } from "./sim.js";
 import { loadBike } from "./bike.js";
 import { loadWorld } from "./world.js";
 import { createAudio } from "./audio.js";
@@ -107,10 +107,11 @@ addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
 
 const KEY = { ArrowUp: "gas", ArrowDown: "brake", ArrowLeft: "left", ArrowRight: "right", ShiftLeft: "boost", ShiftRight: "boost", Space: "jump", KeyW: "burst", KeyA: "rollL", KeyD: "rollR" };
-let burstTap = false;   // a tap shorter than a frame still counts
+let burstTap = false, flicked = 0; const flick = new Flick();   // a tap shorter than a frame still counts
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); if (KEY[e.code] === "burst" && !e.repeat) burstTap = true; }
+  if (KEY[e.code] && state === "play" && !paused) { e.preventDefault(); held.add(e.code); if (KEY[e.code] === "burst" && !e.repeat) burstTap = true;
+    if (!e.repeat && (KEY[e.code] === "gas" || KEY[e.code] === "brake")) { const f = flick.press(KEY[e.code] === "gas" ? 1 : -1, performance.now()); if (f && !game.air && !game.manual && !game.grind) flicked = f; } }   // in the air these keys flip, and in a wheelie they balance
   if (e.repeat) return;
   if (e.code === "Enter" && document.activeElement !== $("go") && (state !== "play" || paused)) play();
   if (e.code === "KeyC") { cam = (cam + 1) % 3; snapCam = true; }
@@ -119,7 +120,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => held.delete(e.code)); addEventListener("blur", () => held.clear());   // focus can flicker (overlays, extensions), so only a hidden tab pauses
  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); });
-function input() { if (touch && !held.size && !burstTap) return touch.input(game); const k = {}, burst = burstTap; burstTap = false; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, burst: burst || !!k.burst, roll: (k.rollR ? 1 : 0) - (k.rollL ? 1 : 0) }; }
+function input() { if (touch && !held.size && !burstTap) return touch.input(game); const k = {}, burst = burstTap, f = flicked; burstTap = false; flicked = 0; for (const c of held) k[KEY[c]] = true; return { steer: (k.right ? 1 : 0) - (k.left ? 1 : 0), gas: !!k.gas, brake: !!k.brake, boost: !!k.boost, jump: !!k.jump, burst: burst || !!k.burst, roll: (k.rollR ? 1 : 0) - (k.rollL ? 1 : 0), ...(f > 0 && { wheelie: true }), ...(f < 0 && { stoppie: true }) }; }
 
 // ---- HUD
 let trickT = 0, toastT = 0, flash = 0, shake = 0;
@@ -172,6 +173,7 @@ function events() {
     if (e.type === "stored") toast(`Level ${e.level} ready`);
     if (e.type === "empty") $("invLab").animate([0, -6, 6, -4, 4, 0].map((x) => ({ translate: `${x}px` })), 260);
     if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
+    if (e.type === "wobble") { toast("Sketchy"); shake = Math.max(shake, 0.25); }
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);
     if (e.type === "sector") toast(`Sector ${e.sector}`);
@@ -217,7 +219,7 @@ function frame() {
     bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
-    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom);
+    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom, real);
     audio.update(game.v, cmd.gas, game.boosting, state !== "play");
   } else audio.update(0, false, false, true);
   composer.render();
