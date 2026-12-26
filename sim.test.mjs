@@ -68,6 +68,16 @@ test("reaching the glowing line far from the gap is enough: let go and the bike 
     run(g, { gas: true }, 1.2); assert.ok(g.cars[0].s - g.s > 45, "still far away"); assert.ok(Math.abs(g.d) < 0.4, `d ${g.d}`);
   }
 });
+test("boosting makes the help stronger: it catches from further out and settles sooner, and steering still wins", () => {
+  const go = (d, boost, steer = 0) => { const g = empty(); g.v = 60; g.d = d; g.boost = 100; g.cars = pair({ s: 120 }, { s: 126 }); run(g, { gas: true, boost, steer }, 0.6); return g.d; };
+  assert.ok(Math.abs(go(1.2, true)) < 0.3); assert.ok(Math.abs(go(1.2, true)) < Math.abs(go(1.2, false)) - 0.2);
+  assert.ok(Math.abs(go(1.6, true)) < 0.4); assert.ok(go(1.6, false) > 1.3); assert.ok(go(0.5, true, 1) > 2);
+});
+test("a gold line stays lit and turns green the moment the rider boosts, and the gap is made", () => {
+  const g = empty(); g.v = 60; g.d = 1; g.boost = 100; g.cars = pair({ s: 110 }, { s: 114 }); g.step({ gas: true }, DT); assert.deepEqual(g.shots.map((x) => x.race), [true]);
+  run(g, { gas: true, boost: true }, 4, (x) => { if (!x.gapsShot && x.s < x.cars[0].s - 10) assert.deepEqual(x.shots.map((y) => y.race), [false], `t ${x.time}`); });
+  assert.equal(g.gapsShot, 1); assert.equal(g.crashes, 0);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road

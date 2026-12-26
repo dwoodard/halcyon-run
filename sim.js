@@ -9,7 +9,7 @@ export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
-export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_CATCH = 1.4;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away)
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -275,10 +275,9 @@ export class Game {
       const A = KINDS[a.kind], B = KINDS[b.kind], reach = A.hl + B.hl, vc = (a.v + b.v) / 2, close = this.v - vc; if (Math.abs(a.s - b.s) > reach + 30) continue;
       const lo = Math.max(a.s - A.hl, b.s - B.hl), hi = Math.min(a.s + A.hl, b.s + B.hl), s = (lo + hi) / 2, dist = Math.max(0, s - this.s); if (this.s - BIKE.hl > Math.max(hi, s)) continue;
       const key = `${a.id}-${b.id}`, spare = dist < 12 ? 0 : old.has(key) ? 0.3 : 1.5, open = (t) => reach - Math.abs(a.s - b.s + (a.v - b.v) * t) > spare;   // needs more room to appear than to stay, so the mark does not flicker
+      const tb = this.boostTime(dist, vc), canBoost = !this.invOn && tb <= this.boost / 26, t = this.boosting && canBoost ? tb : dist / close;   // while boosting, count the speed still to come
       let race = false;
-      if (!(close > 8 && dist / close < 5 && open(dist / close))) {
-        const t = this.boostTime(dist, vc); if (this.boosting || this.invOn || this.boost < 10 || t > this.boost / 26 || !open(t)) continue; race = true;
-      }
+      if (!(close > 8 && t < 5 && open(t))) { if (this.boosting || !canBoost || this.boost < 10 || !open(tb)) continue; race = true; }
       const left = a.d + A.hw, right = b.d - B.hw; out.push({ key, a, b, s, d: (left + right) / 2, free: (right - left) / 2 - BIKE.hw, race });
     }
     return out.sort((p, q) => p.s - q.s);
@@ -296,9 +295,9 @@ export class Game {
   }
   gapPull(push) {   // light help onto the glowing line: reach it anywhere along its length, let go of the steering, and the bike settles on it. Null when there is none
     if (this.steer || this.crashT > 0) return null;
-    const g = this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : GAP_CATCH)); if (!g) return null;   // narrow beside a ramp truck, which has its own pull
+    const g = this.shots.find((g) => Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : this.boosting ? GAP_CATCH_BOOST : GAP_CATCH)); if (!g) return null;   // narrow beside a ramp truck, which has its own pull
     const near = clamp(1 - (g.s - this.s) / Math.max(1, this.v - g.a.v) / 2, 0, 1);   // 0 far away, rising to 1 over the last two seconds
-    return (g.d - this.d) * (1.5 + 1.5 * near) + push;
+    return (g.d - this.d) * (this.boosting ? 5 : 1.5 + 1.5 * near) + push;   // strong all the way while boosting
   }
   passClose(c, across) {   // the bike has just gone past the middle of c
     const q = this.squeeze;
