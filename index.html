@@ -61,7 +61,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑</dt><dd>Throttle</dd><dt>↓</dt><dd>Brake</dd><dt>← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓</dt><dd>Throttle, brake</dd><dt>← →</dt><dd>Lean</dd><dt>Shift</dt><dd>Boost</dd><dt>Gold bar</dt><dd>Tricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speed</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Glowing line</dt><dd>A gap between two cars: ride through it. Gold means boost to make it</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -99,7 +99,7 @@ function pause(on) { if (state !== "play") return; paused = on; held.clear(); to
 // the ride never ends, so the best score is saved on pause, crash and leaving the page
 function saveBest() { if (state !== "play" || params.has("bot") || game.score <= best) return; best = Math.round(game.score); try { localStorage.setItem("halcyon-run-best-chains", best); } catch {} }
 const stats = () => `${(game.s / 1000).toFixed(1)} km, sector ${game.sector}
-${game.nearMisses} near misses, best chain ${game.bestChain.toLocaleString()}
+${game.gapsShot} gaps shot, ${game.nearMisses} near misses, best chain ${game.bestChain.toLocaleString()}
 Top speed ${Math.round(game.topSpeed * 3.6)} km/h`;
 addEventListener("pagehide", saveBest);
 $("go").onclick = () => { $("go").blur(); play(); };
@@ -147,7 +147,8 @@ function hud(dt) {
 
 // ---- frame loop: fixed 120 Hz rules, rendered once per frame
 const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
-let acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
+const SLOW_TIME = 0.35, SLOW_RATE = 0.35;   // shooting a gap: real seconds of slow motion, and how slow
+let slowT = 0, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
     if (state !== "title") audio.play(e);
@@ -155,6 +156,8 @@ function events() {
     if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
     if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
     if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
+    if (e.type === "squeeze" && state === "play") slowT = SLOW_TIME;
+    if (e.type === "gap") { toast(`Shot the gap +${e.points}`); shake = Math.max(shake, 0.3); world.burst(tmp.copy(p).setY(p.y + 0.6), 60, 0x6dffc4, fwd.clone().multiplyScalar(game.v), 9); }
     if (e.type === "near") toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
     if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
@@ -181,10 +184,11 @@ function placeCamera(dt, p) {
   camera.fov += (fov - camera.fov) * (snapCam ? 1 : Math.min(1, dt * 5)); camera.updateProjectionMatrix(); snapCam = false;
 }
 function frame() {
-  const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now;
+  const now = performance.now(), raw = (now - last) / 1000, real = Math.min(raw, 0.05); last = now;
   // drop resolution on machines that cannot hold about 45 fps
   if (raw < 0.2) { slow += raw; if (++frames === 90) { if (slow / 90 > 0.022 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); } slow = frames = 0; } }
   if (!paused) {
+    const dt = real * (1 - (1 - SLOW_RATE) * Math.min(1, slowT / 0.12)); slowT = game.crashT > 0 ? 0 : Math.max(0, slowT - real);   // eases back to full speed
     time += dt; const cmd = state === "play" && !params.has("bot") ? input() : pilot(game);
     for (acc += dt; acc >= STEP; acc -= STEP) game.step(cmd, STEP);
     if (game.grind) world.burst(bike.vehicle.localToWorld(tmp.set(-0.6, 0.05, 0)), 2, 0xffd080, fwd.clone().multiplyScalar(game.v * 0.75), 4);
@@ -195,7 +199,7 @@ function frame() {
     bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
-    placeCamera(dt, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld); events(); hud(dt);
+    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld); events(); hud(real);
     audio.update(game.v, cmd.gas, game.boosting, state !== "play");
   } else audio.update(0, false, false, true);
   composer.render();

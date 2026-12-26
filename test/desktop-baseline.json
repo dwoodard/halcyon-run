@@ -87,7 +87,7 @@
    "height": "12px"
   }
  },
- "help": "↑Throttle↓Brake← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offC · M · PCamera · mute · pause",
+ "help": "↑ ↓Throttle, brake← →LeanShiftBoostGold barTricks fill it. Full makes you invincible: keep boosting to hold it, and do tricks to reach level 3, which lasts 3 seconds. Each level doubles your speedSpaceHold and let go to jumpIn the air← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)Tap A or DWheelie or stoppie: links tricks, balance with ↑ ↓Hop onto a railGrind: balance with ← →, Space to jump offGlowing lineA gap between two cars: ride through it. Gold means boost to make itC · M · PCamera · mute · pause",
  "play": {
   "viewport": "width=device-width, initial-scale=1",
   "bodyChildren": "CANVAS DIV#flash DIV#aura DIV#tl DIV#tr DIV#bars DIV#br DIV#toast DIV#meter DIV#chain MAIN#menu SCRIPT",

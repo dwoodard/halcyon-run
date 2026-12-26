@@ -42,6 +42,26 @@ test("a close pass starts a chain and pays boost; a wide pass pays nothing", () 
     run(g, { gas: true }, 2); assert.equal(g.nearMisses, hits); assert.equal(g.crashes, 0); assert.equal(g.boost > boost, hits === 1);
   }
 });
+const pair = (o = {}, p = {}) => [car({ id: 1, lane: 1, to: 1, d: laneD(1), s: 35, ...o }), car({ id: 2, lane: 2, to: 2, d: laneD(2), s: 38, v: 25, ...p })];
+test("riding between two cars side by side is one gap, not two near misses, and tighter pays more", () => {
+  const paid = [{}, { kind: "van" }, { kind: "truck" }].map((kind) => [0, 2, -2].map((stagger) => {
+    const g = empty(); g.v = 60; g.d = 0; g.boost = 0; g.cars = pair(kind, { ...kind, s: 38 + stagger }); const ev = []; run(g, { gas: true }, 3, () => ev.push(...g.drain()));
+    assert.equal(g.crashes, 0); assert.equal(g.gapsShot, 1); assert.deepEqual(ev.filter((e) => ["near", "gap", "squeeze"].includes(e.type)).map((e) => e.type), ["squeeze", "gap"]);
+    const e = ev.find((e) => e.type === "gap"), bank = ev.find((e) => e.type === "bank"); assert.equal(g.chain?.mult ?? bank.mult, 3); return e.points;
+  }));
+  for (const row of paid) assert.equal(new Set(row).size, 1); assert.ok(paid[0][0] >= 400 && paid[0][0] < paid[1][0] && paid[1][0] < paid[2][0] && paid[2][0] <= 600, String(paid));
+});
+test("cars that are not alongside each other, or passed on the outside, are not a gap", () => {
+  for (const [d, stagger] of [[0, 12], [laneD(0), 0]]) { const g = empty(); g.v = 60; g.d = d; g.cars = pair({}, { s: 38 + stagger }); run(g, { gas: true }, 4); assert.equal(g.gapsShot, 0); assert.equal(g.crashes, 0); }
+});
+test("a gap is marked only if it will be open on arrival, or as a race if boosting makes it", () => {
+  const look = (boost, lead) => { const g = empty(); g.v = 60; g.d = 0; g.boost = boost; g.cars = pair({ s: 100 }, { s: 100 + lead }); g.step({ gas: true }, DT); return g.shots.map((x) => x.race); };
+  assert.deepEqual(look(100, 9), [false]); assert.deepEqual(look(100, 4), [true]); assert.deepEqual(look(0, 4), []); assert.deepEqual(look(100, -4), []);   // the left lane gains 3 m/s on the right one
+});
+test("the bike eases into a gap it is lined up with, but steering always wins", () => {
+  const go = (input) => { const g = empty(); g.v = 60; g.d = 0.8; g.cars = pair({ s: 45 }, { s: 49 }); run(g, { gas: true, ...input }, 0.9); return g; };
+  assert.ok(Math.abs(go({}).d) < 0.3); assert.ok(go({ steer: 1 }).d > 2);
+});
 test("traffic behind brakes for a stopped bike", () => {
   const g = empty(); g.v = 0; g.s = 100; g.cars = [car({ s: 20 })]; run(g, { brake: true }, 8); assert.equal(g.crashes, 0);
 });

@@ -9,6 +9,7 @@ export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -56,7 +57,7 @@ export class Game {
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
       inv: 0, invOn: false, invLevel: 0, invNext: 0, boostKey: false, smashed: 0, wrecked: new Map(),
-      crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
+      shots: [], squeeze: null, slowId: null, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
     this.spawn();
@@ -221,7 +222,7 @@ export class Game {
     const k = this.track.curve(this.s), steer = this.crashT > 0 || this.air || this.grind ? 0 : clamp(input.steer || 0, -1, 1);
     this.steer = near(this.steer, steer, 6 * dt);
     const grip = (5 + 0.12 * Math.min(this.v, V_BOOST * 2)) * Math.min(1, this.v / 12) * (this.manual ? 0.7 : 1), push = this.air ? 0 : 0.28 * Math.min(this.v, V_BOOST) ** 2 * k;   // capped, or no bend could be held at invincible speed
-    this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
+    this.vd += (this.steer * grip - push + (this.air ? this.railPull() : this.gapPull(push) ?? this.rampPull(push)) - this.vd) * Math.min(1, (this.air ? 1.5 : 7) * dt);
     this.d += this.vd * dt;
     const lean = this.air ? 0 : clamp(Math.atan(this.v * this.v * k / (1.7 * G)) + this.steer * 0.55 * Math.min(1, this.v / 15), -0.95, 0.95);
     this.lean += (lean - this.lean) * Math.min(1, 7 * dt);
@@ -250,7 +251,7 @@ export class Game {
     if (this.chain && !this.air && !this.ramp && !this.manual && !this.grind && this.crashT <= 0 && (this.chain.t -= dt) <= 0) this.bank();
     this.score += ds * (this.boosting ? 2 : 1);
 
-    this.traffic(dt); this.drainInv(v0, dt);
+    this.traffic(dt); this.trackGaps(dt); this.drainInv(v0, dt);
     for (const c of this.cells) if (!c.taken && Math.abs(c.s - this.s) < 2 && Math.abs(c.d - this.d) < 1.3 && this.crashT <= 0 && this.z < 2.2) {
       c.taken = true; this.cellsTaken++; this.boost = Math.min(100, this.boost + 20); this.score += 50; this.emit("cell", { s: c.s, d: c.d });
     }
@@ -263,6 +264,64 @@ export class Game {
 
   railPull() {   // a jump from the shoulder that is not heading inward drifts out onto the guard rail
     const side = Math.sign(this.d); return Math.abs(this.d) > 6.4 && this.vd * side > -1 ? side * 11 : 0;
+  }
+  // ---- shooting the gap: two cars side by side in neighbouring lanes, with the bike between them.
+  // shots lists the gaps ahead that will still be open when the bike gets there, nearest first: { key, a, b, s, d, free, race }.
+  // a is the left car, d the middle of the space, free the room on each side of the bike, and race means only boosting gets there in time.
+  findShots() {
+    const old = new Set(this.shots.map((g) => g.key)), out = [], cars = this.cars.filter((c) => !c.gone && c.to === c.lane && !c.blink && c.s > this.s - 12 && c.s < this.s + GAP_VIEW);
+    for (const a of cars) for (const b of cars) {
+      if (b.lane !== a.lane + 1) continue;
+      const A = KINDS[a.kind], B = KINDS[b.kind], reach = A.hl + B.hl, vc = (a.v + b.v) / 2, close = this.v - vc; if (Math.abs(a.s - b.s) > reach + 30) continue;
+      const lo = Math.max(a.s - A.hl, b.s - B.hl), hi = Math.min(a.s + A.hl, b.s + B.hl), s = (lo + hi) / 2, dist = Math.max(0, s - this.s); if (this.s - BIKE.hl > Math.max(hi, s)) continue;
+      const key = `${a.id}-${b.id}`, spare = dist < 12 ? 0 : old.has(key) ? 0.3 : 1.5, open = (t) => reach - Math.abs(a.s - b.s + (a.v - b.v) * t) > spare;   // needs more room to appear than to stay, so the mark does not flicker
+      let race = false;
+      if (!(close > 8 && dist / close < 5 && open(dist / close))) {
+        const t = this.boostTime(dist, vc); if (this.boosting || this.invOn || this.boost < 10 || t > this.boost / 26 || !open(t)) continue; race = true;
+      }
+      const left = a.d + A.hw, right = b.d - B.hw; out.push({ key, a, b, s, d: (left + right) / 2, free: (right - left) / 2 - BIKE.hw, race });
+    }
+    return out.sort((p, q) => p.s - q.s);
+  }
+  boostTime(dist, vc) {   // seconds to close dist on traffic at vc if the boost starts now
+    const v = Math.min(this.v, V_BOOST), t = (V_BOOST - v) / 26, d = ((v + V_BOOST) / 2 - vc) * t; if (d < dist) return t + (dist - d) / (V_BOOST - vc);
+    const c = v - vc; return (Math.sqrt(Math.max(0, c * c + 52 * dist)) - c) / 26;
+  }
+  between(a, b) {   // the bike is low enough and in the space between these two
+    const l = a.d < b.d ? a : b, r = l === a ? b : a;
+    return this.z < Math.min(ROOF[a.kind], ROOF[b.kind]) && this.d - BIKE.hw > l.d + KINDS[l.kind].hw && this.d + BIKE.hw < r.d - KINDS[r.kind].hw;
+  }
+  partner(c) {   // the car on the other side of the bike, if it is alongside c and not passed yet
+    return this.cars.find((o) => o.ahead && !o.gone && Math.abs(o.lane - c.lane) === 1 && Math.abs(o.s - c.s) < KINDS[o.kind].hl + KINDS[c.kind].hl && this.between(c, o));
+  }
+  gapPull(push) {   // light help toward the middle of a gap the rider is lined up with and not steering; null when there is none
+    if (this.steer || this.crashT > 0) return null;
+    const g = this.shots.find((g) => !g.race && g.s - this.s < Math.max(45, this.v - g.a.v) && Math.abs(g.d - this.d) < (g.a.kind === "ramp" || g.b.kind === "ramp" ? 0.6 : 1));   // narrow beside a ramp truck, which has its own pull
+    return g ? (g.d - this.d) * 2.5 + push : null;
+  }
+  passClose(c, across) {   // the bike has just gone past the middle of c
+    const q = this.squeeze;
+    if (q && q.to === c.id) {
+      const from = this.cars.find((o) => o.id === q.from); this.squeeze = null;
+      if (from && this.between(c, from)) {
+        const free = (Math.abs(c.d - from.d) - KINDS[c.kind].hw - KINDS[from.kind].hw) / 2 - BIKE.hw, points = this.trick("Shot the gap", GAP_POINTS + Math.round(GAP_TIGHT * clamp((0.55 - free) / 0.32, 0, 1) / 10) * 10, { mult: 3 });
+        this.gapsShot++; this.nearMisses += 2; this.boost = Math.min(100, this.boost + 28); this.emit("gap", { free, points }); return;
+      }
+      if (q.miss) this.nearMiss(q.miss);
+    }
+    const miss = across < 1 ? { side: Math.sign(c.d - this.d), gap: across, over: this.air && across < 0 } : null, other = this.partner(c);
+    if (other) this.squeeze = { from: c.id, to: other.id, t: 1, miss };   // hold the near miss until the second car decides it
+    else if (miss) this.nearMiss(miss);
+  }
+  nearMiss(m) {
+    this.nearMisses++; const points = this.trick(m.over ? "Over the top" : "Near miss", m.over ? 150 : 100);
+    this.boost = Math.min(100, this.boost + 14); this.emit("near", { ...m, points });
+  }
+  trackGaps(dt) {
+    if (this.squeeze && (this.squeeze.t -= dt) <= 0) { const { miss } = this.squeeze; this.squeeze = null; if (miss) this.nearMiss(miss); }
+    this.shots = this.crashT > 0 ? [] : this.findShots();
+    const g = this.shots.find((g) => g.key !== this.slowId && this.s + BIKE.hl > Math.max(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl) && this.v - Math.max(g.a.v, g.b.v) > 8 && this.between(g.a, g.b));
+    if (g) { this.slowId = g.key; this.emit("squeeze"); }   // the front wheel is in
   }
   rampPull(push) {   // gentle magnet toward a ramp truck the rider is already lined up with; it also cancels the push of the bend
     if (this.steer) return 0;
@@ -322,17 +381,13 @@ export class Game {
         else if (this.safeT <= 0) { this.crash(c); continue; }
       }
       const ahead = c.s > this.s;
-      if (c.ahead && !ahead && !riding && this.cleared !== c.id && this.crashT <= 0 && across < 1.0 && this.v - c.v > 8) {
-        this.nearMisses++; const over = this.air && across < 0, points = this.trick(over ? "Over the top" : "Near miss", over ? 150 : 100);
-        this.boost = Math.min(100, this.boost + 14);
-        this.emit("near", { side: Math.sign(c.d - this.d), gap: across, over, points });
-      }
+      if (c.ahead && !ahead && !riding && this.cleared !== c.id && this.crashT <= 0 && this.v - c.v > 8) this.passClose(c, across);
       c.ahead = ahead;
     }
   }
 
   crash(car, bail = false) {
-    this.crashes++; this.crashT = 1.5; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
+    this.crashes++; this.crashT = 1.5; this.squeeze = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
     const lost = this.chain ? Math.round(this.chain.pts * Math.max(1, this.chain.mult)) : 0; this.chain = null; this.d = clamp(this.d, -HALF_ROAD, HALF_ROAD); this.boosting = false;
     this.v = Math.min(this.v, Math.max(8, car.v * 0.9 * (bail ? 0.5 : 1))); this.vd = 0; this.emit("crash", { s: this.s, d: this.d, bail, lost });
   }
