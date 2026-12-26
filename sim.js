@@ -223,8 +223,8 @@ export class Game {
     else this.v = Math.max(0, this.v - (1.5 + 0.002 * this.v * this.v) * dt);
     this.accel = (this.v - v0) / dt; this.topSpeed = Math.max(this.topSpeed, this.v);
 
-    // invincible at speed: the bike picks its own line through the traffic, and the steering keys only lean on that choice
-    const steerKey = this.crashT > 0 ? 0 : clamp(input.steer || 0, -1, 1), weaving = this.invOn && this.crashT <= 0 && !this.air && !this.grind && !this.ramp && (this.boosting || this.v > V_BOOST);
+    // the last level only: the bike picks its own line through the traffic, and the steering keys just lean on that choice. Below it the rider steers
+    const steerKey = this.crashT > 0 ? 0 : clamp(input.steer || 0, -1, 1), weaving = this.invLevel >= INV_LEVELS && this.crashT <= 0 && !this.air && !this.grind && !this.ramp && (this.boosting || this.v > V_BOOST);
     if (!this.invOn) this.weaveGaps = 0; if (!weaving) this.weave = null; else if (!this.weave || (this.weaveT -= dt) <= 0) { this.weave = this.planWeave(steerKey); this.weaveT = WEAVE.every; } else this.weave.t += dt;
     // steering: a lateral speed target, plus the push toward the outside of the bend that the player has to hold against
     const k = this.track.curve(this.s), steer = this.crashT > 0 || this.air || this.grind ? 0 : clamp(input.steer || 0, -1, 1);

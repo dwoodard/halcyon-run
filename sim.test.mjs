@@ -93,11 +93,18 @@ test("an invincible boost weaves: it takes most gaps, hits little, and stays off
   assert.ok(gaps / 60 > 0.15, `gaps per second ${gaps / 60}`); assert.ok(smashed / 60 < 0.25, `smashed per second ${smashed / 60}`); assert.equal(scrapes, 0);
 });
 test("steering leans on the weave without taking it over, and it ends with the burst", () => {
-  const side = (steer) => { const g = wild(4, 1); let sum = 0, n = 0; run(g, (x) => { x.inv = 1; return { steer }; }, 15, (x) => { sum += x.d; n++; }); return sum / n; };
-  assert.ok(side(1) > side(-1) + 2); const g = wild(1, 1); run(g, {}, 0.5); assert.ok(g.weave); run(g, {}, 4); assert.equal(g.weave, null);
+  const side = (steer) => { const g = wild(4, 3); let sum = 0, n = 0; run(g, (x) => { x.inv = 1; return { steer }; }, 15, (x) => { sum += x.d; n++; }); return sum / n; };
+  assert.ok(side(1) > side(-1) + 2); const g = wild(1, 3); run(g, {}, 0.5); assert.ok(g.weave); run(g, {}, 8); assert.equal(g.weave, null);
 });
 test("the weave ends in the same step as the burst, so nothing ever draws a weave that has no level", () => {
-  for (const seed of [1, 2, 3]) for (const level of [1, 2, 3]) { const g = wild(seed, level); let on = 0; run(g, {}, 9, (x) => { if (x.weave) { on++; assert.ok(x.invLevel > 0, `t ${x.time}`); } }); assert.ok(on > 100); assert.equal(g.invOn, false); }
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 3); let on = 0; run(g, {}, 9, (x) => { if (x.weave) { on++; assert.ok(x.invLevel > 0, `t ${x.time}`); } }); assert.ok(on > 100); assert.equal(g.invOn, false); }
+});
+test("levels 1 and 2 leave the steering to the rider, and gaps shot by hand pay in full", () => {
+  for (const level of [1, 2]) {
+    const g = charged(level); run(g, {}, 0.5, (x) => assert.equal(x.weave, null)); const d = g.d; run(g, { steer: 1 }, 0.4); assert.ok(g.d > d + 1.5); assert.equal(g.weave, null);
+    const h = charged(level); h.d = 0; run(h, (x) => ({ steer: Math.max(-1, Math.min(1, -x.d)) }), 1); h.d = 0; h.vd = 0; h.chain = null; h.cars = pair({ s: h.s + 40 }, { s: h.s + 42 }); run(h, {}, 1); assert.equal(h.gapsShot, 1); assert.equal(h.smashed, 0); assert.equal(h.chain.mult, 3);
+    const b = charged(level); b.s = 1000; let edge = 0; run(b, (x) => { x.inv = 1; return { steer: Math.max(-1, Math.min(1, -x.d * 0.8 + x.track.curve(x.s) * 150)) }; }, 20, (x) => { edge = Math.max(edge, Math.abs(x.d)); }); assert.ok(edge < HALF_ROAD - 1, `level ${level} edge ${edge}`);
+  }
 });
 test("a burst always comes to an end, and pays a big score, not an endless one", () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 3); let top = 0; run(g, { gas: true, boost: true }, 9, (x) => { if (x.chain && x.invOn) top = Math.max(top, x.chain.pts * x.chain.mult); }); assert.equal(g.drain().some((e) => e.type === "fade"), true, `seed ${seed}`); assert.ok(top < 100000, `${top}`); }

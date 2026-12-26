@@ -32,7 +32,7 @@ If you are about to hit a car, its lane turns orange, then red, and a white arro
 
 Gaps and tricks also fill the invincibility bar. Each full bar is stored as a level, up to three. Tap W to spend everything you have stored: level 1 lasts 4 seconds, level 2 lasts 6 and level 3 lasts 8, and each is faster than the one before. You do not have to hold anything. Crash first and you lose what you stored.
 
-During the burst nothing can crash you, and the bike weaves through traffic by itself and takes every gap it can. The arrows only nudge it to one side. It still smashes any car it cannot avoid.
+During the burst nothing can crash you, and any car you hit is smashed out of the way. At levels 1 and 2 you steer. At level 3 the bike weaves through traffic by itself and takes every gap it can, and the arrows only nudge it to one side.
 
 On a phone or tablet, hold it sideways. The left thumb leans, brakes, spins and balances, the right thumb has jump, boost and the trick buttons, and the throttle is automatic. Add `?touch` to the address to try the touch layout on a computer.
 

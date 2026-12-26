@@ -35,7 +35,7 @@ test("an invincible boost weaves: gaps are counted in the toast, with no bracket
   await page.js("Object.assign(__run.game,{invOn:false,inv:0,invLevel:0,v:60,safeT:9});0");
 });
 test("the game keeps running when a burst ends", { skip }, async () => {
-  await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:1,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.until("!__run.game.invOn", 7000);
+  await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:3,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.js("__run.game.inv=0.15;0"); await page.until("!__run.game.invOn", 7000);
   const t = await page.js("__run.game.time"); await sleep(400); assert.ok(await page.js("__run.game.time") > t + 0.2, "frozen"); assert.deepEqual(page.errors, []);
 });
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
