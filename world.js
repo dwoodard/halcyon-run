@@ -256,9 +256,9 @@ export async function loadWorld(scene) {
       for (const g of gates.values()) g.removeFromParent(); chunks = new Map(); gates = new Map();
     },
     neon: pal.neon,
-    update(game, time, dt, camera, bikePos, tailWorld) {
+    update(game, time, dt, camera, bikePos, tailWorld, zoom = 0) {
       updateRoad(game.s); sync(game, time); updateGaps(game, time); updateWrecks(dt); updateSparks(dt);
-      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1), game.boosting, track.heading(game.s), game.invLevel);
+      updateTrail(tailWorld, Math.min(1, game.v / 40) * (game.crashT > 0 ? 0 : 1) * (1 - 0.8 * zoom), game.boosting, track.heading(game.s), game.invLevel);
       const want = PALETTES[(game.sector - 1) % PALETTES.length]; for (const k in pal) pal[k].lerp(want[k], Math.min(1, dt * 1.2));
       for (const m of neonMats) { m.emissive.copy(pal.neon); if (m !== railMat) m.color.copy(pal.neon); }
       scene.fog.color.copy(pal.fog); sky.material.uniforms.fogC.value.copy(pal.fog); sky.material.uniforms.glow.value.copy(pal.glow);

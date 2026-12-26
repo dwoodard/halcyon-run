@@ -78,6 +78,15 @@ test("a gold line stays lit and turns green the moment the rider boosts, and the
   run(g, { gas: true, boost: true }, 4, (x) => { if (!x.gapsShot && x.s < x.cars[0].s - 10) assert.deepEqual(x.shots.map((y) => y.race), [false], `t ${x.time}`); });
   assert.equal(g.gapsShot, 1); assert.equal(g.crashes, 0);
 });
+test("the close-up starts just before a gap on a clean line and ends when the bike is out", () => {
+  const g = empty(); g.v = 60; g.d = 0; g.boost = 0; g.cars = pair(); let enter = 0, on = 0, starts = 0, was = false;
+  run(g, { gas: true }, 3, (x) => { const nose = x.s + 1.25 - (Math.max(...x.cars.map((c) => c.s)) - 2.25), tail = x.s - 1.25 - (Math.min(...x.cars.map((c) => c.s)) + 2.25); if (x.threading) { on++; assert.ok(tail < 1); if (!was) { starts++; enter = nose; } } was = !!x.threading; });
+  assert.equal(starts, 1); assert.ok(enter < 0 && enter > -6, `starts ${enter} m from the gap`); assert.ok(on * DT > 0.1); assert.equal(g.drain().filter((e) => e.type === "squeeze").length, 1); assert.equal(g.gapsShot, 1);
+});
+test("no close-up for a line that is about to hit a car, and it stops if the rider swerves", () => {
+  const bad = empty(); bad.v = 60; bad.d = 1.4; bad.cars = pair(); run(bad, { gas: true, steer: 0.01 }, 1.5, (x) => assert.equal(x.threading, null)); assert.equal(bad.crashes, 1);
+  const g = empty(); g.v = 60; g.d = 0; g.cars = pair({ kind: "truck" }, { kind: "truck" }); let seen = false; run(g, (x) => ({ gas: true, steer: x.threading || seen ? 1 : 0 }), 2, (x) => { seen ||= !!x.threading; if (x.crashT > 0) assert.equal(x.threading, null); }); assert.ok(seen); assert.equal(g.crashes, 1);
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road

@@ -9,7 +9,7 @@ export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_TIME = 3, INV_SPEED = 2, INV_LEVELS = 3;   // trick points per level; seconds it lasts once the rider stops boosting; each level multiplies boost speed and pull by this; last level
-export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away)
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up
 const TAU = Math.PI * 2;
 export const laneD = (lane) => (lane - (LANES - 1) / 2) * LANE_W;
 const LANE_V = [31, 28, 25, 22];   // fast lane on the left
@@ -57,7 +57,7 @@ export class Game {
       boost: 30, boosting: false, score: 0, holds: {}, chain: null, manual: null, grind: 0, bal: 0, balT: 0, wasManual: false, wasNose: false, sector: 1,
       nearMisses: 0, cellsTaken: 0, crashes: 0, topSpeed: 0, bestChain: 0,
       inv: 0, invOn: false, invLevel: 0, invNext: 0, boostKey: false, smashed: 0, wrecked: new Map(),
-      shots: [], squeeze: null, slowId: null, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
+      shots: [], squeeze: null, slowId: null, threading: null, gapsShot: 0, crashT: 0, safeT: 2, scrapeT: 0, cars: [], cells: [], events: [], nextCell: 220, nextId: 1, gaps: [],
       air: false, z: 0, vz: 0, charge: 0, spin: 0, flip: 0, roll: 0, grabs: {}, grab: null, armed: {}, ramp: null, wheelie: 0, nextRamp: 160, landings: 0,
     });
     this.spawn();
@@ -321,8 +321,16 @@ export class Game {
   trackGaps(dt) {
     if (this.squeeze && (this.squeeze.t -= dt) <= 0) { const { miss } = this.squeeze; this.squeeze = null; if (miss) this.nearMiss(miss); }
     this.shots = this.crashT > 0 ? [] : this.findShots();
-    const g = this.shots.find((g) => g.key !== this.slowId && this.s + BIKE.hl > Math.max(g.a.s - KINDS[g.a.kind].hl, g.b.s - KINDS[g.b.kind].hl) && this.v - Math.max(g.a.v, g.b.v) > 8 && this.between(g.a, g.b));
-    if (g) { this.slowId = g.key; this.emit("squeeze"); }   // the front wheel is in
+    const g = this.crashT > 0 ? undefined : this.shots.find((g) => this.threads(g)); this.threading = g ? g.key : null;
+    if (g && g.key !== this.slowId) { this.slowId = g.key; this.emit("squeeze", { seconds: this.gapTimes(g)[1] }); }
+  }
+  gapTimes(g) {   // seconds until the front wheel is in the gap, and until the back wheel is out
+    const A = KINDS[g.a.kind], B = KINDS[g.b.kind], close = Math.max(1, this.v - (g.a.v + g.b.v) / 2);
+    return [Math.max(0, Math.max(g.a.s - A.hl, g.b.s - B.hl) - BIKE.hl - this.s) / close, Math.max(0, Math.min(g.a.s + A.hl, g.b.s + B.hl) + BIKE.hl - this.s) / close];
+  }
+  threads(g) {   // about to go through, or in it, and holding a line that stays clear of both cars
+    if (this.v - Math.max(g.a.v, g.b.v) <= 8 || !this.between(g.a, g.b)) return false;
+    const [enter, exit] = this.gapTimes(g); return enter < GAP_LEAD && [enter, Math.min(exit, enter + 0.15)].every((t) => Math.abs(this.d + this.vd * t - g.d) < g.free);
   }
   rampPull(push) {   // gentle magnet toward a ramp truck the rider is already lined up with; it also cancels the push of the bend
     if (this.steer) return 0;
@@ -388,7 +396,7 @@ export class Game {
   }
 
   crash(car, bail = false) {
-    this.crashes++; this.crashT = 1.5; this.squeeze = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
+    this.crashes++; this.crashT = 1.5; this.squeeze = this.threading = null; this.shots = []; this.inv = 0; this.invOn = false; this.invLevel = this.invNext = 0; Object.assign(this, { air: false, z: 0, vz: 0, spin: 0, flip: 0, roll: 0, grab: null, ramp: null, charge: 0, manual: null, grind: 0 });
     const lost = this.chain ? Math.round(this.chain.pts * Math.max(1, this.chain.mult)) : 0; this.chain = null; this.d = clamp(this.d, -HALF_ROAD, HALF_ROAD); this.boosting = false;
     this.v = Math.min(this.v, Math.max(8, car.v * 0.9 * (bail ? 0.5 : 1))); this.vd = 0; this.emit("crash", { s: this.s, d: this.d, bail, lost });
   }

@@ -14,6 +14,7 @@ const CSS = `
   .halo #toast { top: 13%; }
   .halo #meter { left: var(--hx); top: calc(var(--hy) + var(--hr) * .72); } .halo #meter.up { top: var(--hy); transform: translateX(calc(-44px - var(--hr))) rotate(-90deg); }
   .halo #bars { left: 0; top: 0; bottom: auto; width: 0; height: 0; } .halo #bars .bar { display: none; }
+  .halo.play #bars { opacity: calc(1 - var(--zoom, 0)); transition: none; }
   .halo #bars .lab { position: absolute; top: calc(var(--hy) + var(--hr) * .82); white-space: nowrap; font-size: 13px; font-weight: 700; }
   .halo #bars .lab:not(#invLab) { right: calc(var(--hr) * .77 - var(--hx)); color: var(--neon); } .halo #invLab { left: calc(var(--hx) + var(--hr) * .77); gap: 8px; align-items: center; color: var(--gold); }
   .halo #bars #pips { margin: 0; } .halo #bars.on #pips, .halo #bars.dying #pips { display: flex; }
@@ -55,7 +56,7 @@ export function mountHalo() {
     lock.style.visibility = show ? "" : "hidden"; lock.style.opacity = show || "";
   }
   return {
-    update(game, camera, bike, riderView) {
+    update(game, camera, bike, riderView, zoom) {
       const W = innerWidth, H = innerHeight; let x = W / 2, y = H * 0.64, r = H * 0.195; camera.updateMatrixWorld();
       if (!riderView) {   // stay on the bike, but never on top of the numbers below it
         const p = bike.position, low = project(p.x, p.y + 0.1, p.z, camera), high = project(p.x, p.y + 1.1, p.z, camera);
@@ -64,6 +65,7 @@ export function mountHalo() {
       root.setProperty("--hx", `${x.toFixed(1)}px`); root.setProperty("--hy", `${y.toFixed(1)}px`); root.setProperty("--hr", `${r.toFixed(1)}px`);
       ring.setAttribute("transform", `scale(${(r / 100).toFixed(4)})`);
       for (const e of boost) e.style.strokeDasharray = `${game.boost / 100} 2`; for (const e of inv) e.style.strokeDasharray = `${game.inv} 2`;
+      root.setProperty("--zoom", zoom.toFixed(3));   // the close-up is about the cars, so the gauges step back
       lockOn(game, camera);
     },
     shot(e) {

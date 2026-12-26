@@ -25,7 +25,7 @@ python3 -m http.server 8000
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
-A glowing line between two cars marks a gap you can shoot. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the line and let go, and the bike settles on it. The pull is stronger while you boost. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.
+A glowing line between two cars marks a gap you can shoot. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the line and let go, and the bike settles on it. The pull is stronger while you boost. On a clean line, time slows and the camera drops in close while you slip through. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.
 
 Tricks also fill the invincibility bar. When it is full, nothing can crash you and your boost speed doubles. Keep boosting to hold it. Do more tricks with boost held to reach levels 2 and 3, and each one doubles your speed again. Level 3 lasts 3 seconds, then you start over.
 

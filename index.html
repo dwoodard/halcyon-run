@@ -75,7 +75,7 @@ import { loadBike } from "./bike.js";
 import { loadWorld } from "./world.js";
 import { createAudio } from "./audio.js";
 
-const $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, params = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp, near = (x, to, step) => x + clamp(to - x, -step, step), params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 let ratio = Math.min(devicePixelRatio, 1.75);
 renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -92,7 +92,7 @@ let touch = null, halo = null;   // touch controls on phones and tablets, the ha
 let bike, world, game, state = "title", paused = false, best = 0, cam = 0, crashSide = 1;
 try { best = +localStorage.getItem("halcyon-run-best-chains") || 0; } catch {}
 const newSeed = () => +params.get("seed") || (Math.random() * 1e9) | 0;
-function begin(next) { game = new Game(newSeed()); state = next; paused = false; acc = 0; world.reset(game); snapCam = true; document.body.classList.toggle("play", next === "play"); }
+function begin(next) { game = new Game(newSeed()); state = next; paused = false; acc = 0; world.reset(game); snapCam = true; closeT = slowK = zoom = 0; shotEvent = null; document.body.classList.toggle("play", next === "play"); }
 function play() { if ($("go").disabled) return; audio.start(); if (paused) return pause(false); begin("play"); toast("Go"); }
 function menu(title, accent, sub, button) { $("title").replaceChildren(title, Object.assign(document.createElement("span"), { textContent: accent })); $("sub").textContent = sub; $("go").textContent = button; document.body.classList.remove("play"); $("go").focus(); }
 function pause(on) { if (state !== "play") return; paused = on; held.clear(); touch?.release(); if (on) { saveBest(); menu("Paused", "", stats(), "Resume"); } else document.body.classList.add("play"); }
@@ -147,8 +147,9 @@ function hud(dt) {
 
 // ---- frame loop: fixed 120 Hz rules, rendered once per frame
 const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
-const SLOW_TIME = 0.35, SLOW_RATE = 0.35;   // shooting a gap: real seconds of slow motion, and how slow
-let slowT = 0, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
+// shooting a gap: slow motion and a low, close camera, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
+const CLOSE_TIME = 1, CLOSE_MAX = 1.4, calm = matchMedia("(prefers-reduced-motion: reduce)");   // real seconds aimed for, and the limit beside long trucks
+let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, acc = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
     if (state !== "title") audio.play(e);
@@ -156,8 +157,8 @@ function events() {
     if (e.type === "crash") { saveBest(); crashSide = game.lean < 0 ? -1 : 1; world.burst(tmp.copy(p).setY(p.y + 0.5), 130, 0xffa040, fwd.clone().multiplyScalar(game.v * 0.7), 14); if (state === "play") { flash = 1; shake = 1; toast(e.bail ? "Bail" : "Crash"); if (e.lost) result("lost", "Chain lost", e.lost.toLocaleString()); } }
     if (e.type === "scrape") { tmp.set(0, 0.5, e.side * 0.5); world.burst(bike.vehicle.localToWorld(tmp), 30, 0xffc060, fwd.clone().multiplyScalar(game.v * 0.8), 5); shake = Math.max(shake, 0.4); }
     if (e.type === "cell") { world.burst(tmp.copy(p).setY(p.y + 1), 26, 0x40ffb0, fwd.clone().multiplyScalar(game.v), 6); toast("Boost +20"); }
-    if (e.type === "squeeze" && state === "play") slowT = SLOW_TIME;
-    if (e.type === "gap") { if (halo) halo.shot(e); else toast(`Shot the gap +${e.points}`); shake = Math.max(shake, 0.3); world.burst(tmp.copy(p).setY(p.y + 0.6), 60, 0x6dffc4, fwd.clone().multiplyScalar(game.v), 9); }
+    if (e.type === "squeeze" && state === "play") { closeT = CLOSE_MAX; closeRate = clamp(e.seconds / CLOSE_TIME, 0.12, 0.5); }
+    if (e.type === "gap") { if (halo) shotEvent = e; else toast(`Shot the gap +${e.points}`); shake = Math.max(shake, 0.3); world.burst(tmp.copy(p).setY(p.y + 0.6), 60, 0x6dffc4, fwd.clone().multiplyScalar(game.v), 9); }
     if (e.type === "near") toast(`${e.over ? "Over the top" : e.gap < 0.4 ? "Razor close" : "Near miss"} +${e.points}`);
     if (e.type === "bank" && state === "play") result("banked", e.mult > 1 ? `${e.count} tricks × ${e.mult} · boost +${e.boost}` : "Banked", `+${e.total.toLocaleString()}`);
     if (e.type === "land") { if (e.sketchy) toast("Sketchy"); shake = Math.max(shake, 0.25); world.burst(tmp.copy(p).setY(p.y + 0.1), e.sketchy ? 14 : 50, e.sketchy ? 0xffa040 : 0x40ffb0, fwd.clone().multiplyScalar(game.v * 0.85), 7); }
@@ -175,8 +176,8 @@ function placeCamera(dt, p) {
     const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
   } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
   else {
-    const back = (cam === 1 ? 3.3 : 5.2) + rush * 0.5, up = cam === 1 ? 1.25 : 2.1, a = T.at(game.s - back, camD * 0.94), b = T.at(game.s + 9, camD * 0.8 + game.d * 0.1);
-    camPos.set(a.x, a.y + up + game.z * 0.6, a.z); camLook.set(b.x, b.y + 0.9 + game.z * 0.75, b.z);   // rises with the bike but keeps the landing in view
+    const back = (cam === 1 ? 3.3 : 5.2) + rush * 0.5, up = cam === 1 ? 1.25 : 2.1, z = zoom, a = T.at(game.s - mix(back, 3, z), mix(camD * 0.94, game.d, z)), b = T.at(game.s + mix(9, 5, z), mix(camD * 0.8 + game.d * 0.1, game.d, z));
+    camPos.set(a.x, a.y + mix(up, 0.8, z) + game.z * 0.6, a.z); camLook.set(b.x, b.y + 0.9 + game.z * 0.75, b.z); fov = mix(fov, 58, z);   // rises with the bike but keeps the landing in view
   }
   shake = Math.max(0, shake - dt * 1.4); const j = (state === "play" ? 0.012 * rush * rush + (game.boosting ? 0.012 : 0) : 0) + shake * 0.22;
   camPos.x += Math.sin(time * 61) * j; camPos.y += Math.sin(time * 47) * j; camPos.z += Math.sin(time * 53) * j;
@@ -188,7 +189,10 @@ function frame() {
   // drop resolution on machines that cannot hold about 45 fps
   if (raw < 0.2) { slow += raw; if (++frames === 90) { if (slow / 90 > 0.022 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); } slow = frames = 0; } }
   if (!paused) {
-    const dt = real * (1 - (1 - SLOW_RATE) * Math.min(1, slowT / 0.12)); slowT = game.crashT > 0 ? 0 : Math.max(0, slowT - real);   // eases back to full speed
+    const close = (closeT = game.threading ? Math.max(0, closeT - real) : 0) > 0;   // a line that goes bad, or a crash, ends it at once
+    slowK = near(slowK, close ? 1 : 0, real * (close ? 12 : 5)); zoom += ((close && !calm.matches ? 1 : 0) - zoom) * Math.min(1, real * (close ? 9 : 4.5));
+    const dt = real * (1 - (1 - closeRate) * slowK);
+    if (shotEvent && !close) { halo.shot(shotEvent); shotEvent = null; }   // the headline waits until the bike is out
     time += dt; const cmd = state === "play" && !params.has("bot") ? input() : pilot(game);
     for (acc += dt; acc >= STEP; acc -= STEP) game.step(cmd, STEP);
     if (game.grind) world.burst(bike.vehicle.localToWorld(tmp.set(-0.6, 0.05, 0)), 2, 0xffd080, fwd.clone().multiplyScalar(game.v * 0.75), 4);
@@ -199,7 +203,7 @@ function frame() {
     bike.update(time, dt, { v: game.v, lean: game.lean, steer: game.steer, accel: game.accel, brake: cmd.brake, boost: game.boosting, crash, crashSide, air: game.air, vz: game.vz, spin: game.spin, flip: game.flip, roll: game.roll, grab: game.grab, charge: game.charge, wheelie: game.wheelie, manual: game.manual, grind: game.grind, bal: game.bal, onRamp: !!game.ramp && !game.air, lookIn: clamp(game.steer + game.track.curve(game.s + 50) * 200, -1, 1) });
     bike.vehicle.updateMatrixWorld(true); bike.leaner.localToWorld(tailWorld.copy(bike.tailPos));
     if (crash && game.v > 4) world.burst(tmp.copy(bike.vehicle.position).setY(p.y + 0.15), 2, 0xffb050, fwd.clone().multiplyScalar(game.v * 0.5), 5);
-    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air);
+    placeCamera(real, p); world.update(game, time, dt, camera, bike.vehicle.position, tailWorld, zoom); events(); hud(real); halo?.update(game, camera, bike.vehicle, cam === 2 && !game.air, zoom);
     audio.update(game.v, cmd.gas, game.boosting, state !== "play");
   } else audio.update(0, false, false, true);
   composer.render();
@@ -212,7 +216,7 @@ try {
   else halo = (await import("./halo.js")).mountHalo();
   scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
   if (params.has("bot")) begin("play");
-  window.__run = { get game() { return game; }, get state() { return state; }, renderer };   // for debugging and screenshots
+  window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, renderer };   // for debugging and screenshots
   renderer.setAnimationLoop(frame);
 } catch (e) { console.error(e); $("sub").textContent = `Could not load the game: ${e.message}. Serve this folder over http and open it in the browser.`; $("go").textContent = "Unavailable"; }
 </script>

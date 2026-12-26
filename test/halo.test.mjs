@@ -17,9 +17,9 @@ test("brackets mark a gap with its distance, gold asks for boost, and an empty r
   await gap(100, 4, 100); await sleep(80); [on, race, text] = await lock(); assert.deepEqual([on, race], [true, true]); assert.match(text, /^Boost\s+\d+ m$/);
 });
 test("shooting the gap shows the headline, the points and the room on each side", { skip }, async () => {
-  await gap(40, 4, 0); await page.until("__run.game.gapsShot === 1"); await sleep(150);
-  assert.ok(await page.js("+getComputedStyle(document.getElementById('shot')).opacity") > 0.9); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
-  await sleep(1200); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
+  await gap(60, 5, 0); await page.until("__run.game.threading"); await page.until("__run.closeUp.zoom > 0.9 && __run.closeUp.slow > 0.9", 1500);
+  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); await page.until("+getComputedStyle(document.getElementById('shot')).opacity > 0.9", 2500); assert.equal(await page.js("__run.game.gapsShot"), 1); assert.equal(await page.js("__run.game.threading"), null); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
+  await sleep(1200); assert.ok(await page.js("__run.closeUp.zoom < 0.05 && __run.closeUp.slow === 0")); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
 });
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {
   await page.js(`(()=>{const g=__run.game,step=g.step;Object.assign(g,{cars:[],score:1234567,s:22500,sector:12});g.step=function(c,dt){Object.assign(g,{v:90,inv:.8,invOn:true,invLevel:2,invNext:.5,chain:{pts:123456,mult:24,names:["Double Backflip","Rail grind","Over the top","Shot the gap","Triple barrel roll","Roof bounce"],seen:{},strain:0,t:2.5}},window.__force);step.call(g,c,dt)}})()`);
