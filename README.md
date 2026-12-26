@@ -25,6 +25,8 @@ python3 -m http.server 8000
 | Rail grind | Jump near the guard rail, balance with ← →, Space to jump off |
 | C, M, P | Camera, mute, pause |
 
+Lose the balance in a wheelie or stoppie and the wheel just drops back down. You only crash by leaning further over at the very edge.
+
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
 Arrows on the road lead to a gap between two cars. They light up as you line up, and the whole lane glows when you are on a line that clears both cars. Riding the glowing lane slowly fills your boost. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the arrows and let go, and the bike settles on them. The pull is stronger while you boost. On a clean line, time slows and the camera moves in right behind the helmet while you slip through. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.

@@ -173,6 +173,7 @@ function events() {
     if (e.type === "stored") toast(`Level ${e.level} ready`);
     if (e.type === "empty") $("invLab").animate([0, -6, 6, -4, 4, 0].map((x) => ({ translate: `${x}px` })), 260);
     if (e.type === "smash") { world.burst(tmp.copy(p).setY(p.y + 0.7), 60, 0xffc040, fwd.clone().multiplyScalar(game.v), 11); shake = Math.max(shake, 0.5); toast("Smash +100"); }
+    if (e.type === "wobble") { toast("Sketchy"); shake = Math.max(shake, 0.25); }
     if (e.type === "touch") shake = Math.max(shake, 0.12);
     if (e.type === "bounce") toast(`Roof bounce +${e.points}`);
     if (e.type === "sector") toast(`Sector ${e.sector}`);

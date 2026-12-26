@@ -148,6 +148,14 @@ test("coming out of a wheelie or stoppie is quick, saves a late tip, keeps the c
   }
   const g = empty(); g.v = 50; g.startBalance("Wheelie"); g.armed = { up: true, down: true }; run(g, { brake: true }, 0.6); run(g, {}, 0.05); const v = g.v; run(g, { brake: true }, 0.4); assert.ok(g.v < v - 8, "a new press brakes");
 });
+test("losing the balance drops the wheel and keeps the chain; only leaning further over, and keeping at it, is a crash", () => {
+  for (const [kind, worse, bad] of [["Wheelie", "gas", 1], ["Stoppie", "brake", -1]]) {
+    const tip = () => { const g = empty(); g.v = 50; g.trick("360", 200); g.startBalance(kind); g.armed = { up: true, down: true }; g.bal = 0.95 * bad; return g; };
+    const a = tip(); run(a, {}, 1); assert.equal(a.crashes, 0); assert.equal(a.manual, null); assert.ok(a.chain); assert.ok(a.drain().some((e) => e.type === "wobble"));
+    const b = tip(); run(b, { [worse]: true }, 0.25); assert.equal(b.crashes, 0); run(b, {}, 0.3); assert.equal(b.crashes, 0); assert.equal(b.manual, null);
+    const c = tip(); run(c, { [worse]: true }, 1); assert.equal(c.crashes, 1);
+  }
+});
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));
   assert.equal(g.shots.length, 1); assert.equal(g.d, ride([]).d);   // same small drift from the bend as on an empty road

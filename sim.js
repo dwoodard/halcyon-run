@@ -7,6 +7,7 @@ const ROOF = { sedan: 1.36, van: 2.14, truck: 3.5, ramp: 2.4 };
 // ramp truck deck: rises from z0 at the tail (x0) to z1 at the lip (x1), measured from the truck centre
 export const RAMP = { x0: -5.5, x1: 2.6, z0: 0.15, z1: 2.4 };
 export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_BOOST = 3.2;   // m/s^2, rad/s x3, roll speed-up while the boost key is held
+export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = 2500, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points per level; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
 export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_FILL = 8, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up; GAP_FILL: boost per second for riding the lit road to a gap
@@ -125,7 +126,7 @@ export class Game {
   // itself, faster the longer this chain has been balancing. Wheelie and stoppie: gas pushes it up, brake pulls it down.
   // Grind: steering moves it. Falling to the safe side just ends the move, falling to the other side is a bail.
   startBalance(kind, side = 0) {
-    this.manual = side ? null : kind; this.grind = side; this.balT = 0; this.bal = (this.rand() - 0.5) * 0.3; this.phase = this.rand() * TAU; this.armed = {}; this.counted = false; this.held = 0;
+    this.manual = side ? null : kind; this.grind = side; this.balT = 0; this.bal = (this.rand() - 0.5) * 0.3; this.phase = this.rand() * TAU; this.armed = {}; this.counted = false; this.held = 0; this.tip = 0;
     if (side) { this.trick(kind, 200); this.counted = true; this.emit("grind", { side }); }
   }
   endBalance() { this.manual = null; this.grind = 0; if (this.chain) this.chain.t = CHAIN_TIME; }
@@ -143,7 +144,11 @@ export class Game {
     if (out && this.bal * safe > 0.3) { this.endBalance(); this.coast = safe < 0; return; }
     if (out) this.bal = clamp(this.bal, -0.98, 0.98);
     if (Math.abs(this.bal) >= 1) {
-      const bad = this.grind || (this.manual === "Wheelie" ? 1 : -1);   // over the back, over the bars, off the outside of the rail
+      const bad = this.grind || -safe;   // over the back, over the bars, off the outside of the rail
+      if (!this.grind && Math.sign(this.bal) === bad && !this.invOn) {   // a lost wheelie favours the rider: the wheel drops back down. Only leaning further over, and keeping at it, is a crash
+        if (!(safe < 0 ? keys.up : keys.down)) { this.endBalance(); this.emit("wobble"); return; }
+        this.bal = 0.99 * bad; if ((this.tip += dt) < TIP_GRACE) return;
+      }
       if (Math.sign(this.bal) === bad && !this.invOn) this.crash({ v: this.v }, true);
       else if (this.grind) this.hopOff(1.5); else this.endBalance();
     } else if (this.manual && this.v < 8) this.endBalance();
