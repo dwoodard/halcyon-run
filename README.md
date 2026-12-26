@@ -14,13 +14,13 @@ python3 -m http.server 8000
 
 | Key | Action |
 |---|---|
-| W / S | Throttle, brake |
-| A / D | Lean |
+| ↑ / ↓ | Throttle, brake |
+| ← / → | Lean |
 | Shift | Boost, and faster barrel rolls |
 | Space | Hold and let go to jump |
-| In the air | A D spin, W S flip, Q E barrel roll |
-| Q / E | Tap for a wheelie or stoppie, balance with W S |
-| Rail grind | Jump near the guard rail, balance with A D, Space to jump off |
+| In the air | ← → spin, ↑ ↓ flip, A D barrel roll |
+| A / D | Tap for a wheelie or stoppie, balance with ↑ ↓ |
+| Rail grind | Jump near the guard rail, balance with ← →, Space to jump off |
 | C, M, P | Camera, mute, pause |
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.

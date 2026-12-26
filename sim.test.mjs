@@ -136,7 +136,7 @@ test("a trick key pressed right at the lip counts", () => {
 test("a straight hop from the shoulder reaches the rail, from an outer lane it does not", () => {
   for (const [d, want] of [[6.8, 1], [-6.8, -1], [laneD(3), 0]]) { const g = empty(); g.v = 50; g.d = d; run(g, { jump: true }, 0.4); run(g, {}, 1.6, (x) => { if (x.grind) x.bal = 0; }); assert.equal(g.grind, want, `from ${d}`); }
 });
-test("holding Q or E in the air is a barrel roll to that side, and it lands clean", () => {
+test("holding A or D in the air is a barrel roll to that side, and it lands clean", () => {
   for (const side of [-1, 1]) {
     const g = empty(); g.v = 50; let peak = 0; const ev = hop(g, (x) => { if (x.air) peak = Math.abs(x.roll) > Math.abs(peak) ? x.roll : peak; return { roll: x.air && Math.abs(x.roll) < TAU * 0.7 ? side : 0 }; }, 1.7), land = ev.find((e) => e.type === "land");
     assert.equal(land?.run, "Barrel roll"); assert.equal(land.sketchy, false); assert.equal(Math.sign(peak), side); assert.equal(g.roll, 0); assert.equal(g.crashes, 0);
