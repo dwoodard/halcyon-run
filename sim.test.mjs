@@ -285,9 +285,13 @@ test("the roll keys still start a wheelie and a stoppie on the ground, but not w
 const straight = (g) => { g.planWeave = () => null; return g; };   // without the weave, to test what a hit does
 const tap = (g, input = {}) => { g.step({ ...input, burst: true }, DT); g.step(input, DT); return g; };
 const charged = (level = 1) => { const g = empty(); g.v = 60; g.boost = 0; g.stored = level; return tap(g, { gas: true }); };   // a burst that has just started
-test("trick points fill the bar, full bars are stored up to three, and nothing starts by itself", () => {
-  const g = empty(); g.earnInv(INV_POINTS / 2); assert.deepEqual([g.inv, g.stored, g.invOn], [0.5, 0, false]); g.earnInv(INV_POINTS); assert.deepEqual([g.inv, g.stored, g.invOn], [0.5, 1, false]);
-  g.earnInv(INV_POINTS * 5); assert.deepEqual([g.inv, g.stored], [1, INV_LEVELS]); assert.deepEqual(g.drain().filter((e) => e.type === "stored").map((e) => e.level), [1, 2, 3]); run(g, { gas: true, boost: true }, 3); assert.equal(g.invOn, false);
+test("trick points fill the bar, each level costs more than the one before, and nothing starts by itself", () => {
+  const [one, two, three] = INV_POINTS, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`); assert.ok(two > one * 2 && three > two * 2);
+  const g = empty(); g.earnInv(one / 2); near(g.inv, 0.5); assert.equal(g.stored, 0); g.earnInv(one / 2 + two / 4); assert.equal(g.stored, 1); near(g.inv, 0.25); g.earnInv(two * 0.75); assert.equal(g.stored, 2); near(g.inv, 0);
+  g.earnInv(three * 5); assert.deepEqual([g.inv, g.stored], [1, INV_LEVELS]); assert.deepEqual(g.drain().filter((e) => e.type === "stored").map((e) => e.level), [1, 2, 3]); run(g, { gas: true, boost: true }, 3); assert.equal(g.invOn, false);
+});
+test("one long wheelie does not fill the levels", () => {
+  const g = empty(); g.v = 50; g.startBalance("Wheelie"); run(g, (x) => { x.bal = 0; x.d = 0; return {}; }, 60); assert.equal(g.manual, "Wheelie"); assert.ok(g.stored <= 1, `stored ${g.stored}`); assert.ok(g.inv > 0);
 });
 test("one tap spends everything stored; each level is faster and lasts longer, with no key held and no boost used", () => {
   for (let level = 1; level <= INV_LEVELS; level++) {
@@ -296,7 +300,7 @@ test("one tap spends everything stored; each level is faster and lasts longer, w
   }
 });
 test("tricks in a burst cannot stretch it, the part of a bar left over is kept, and a tap with nothing stored does nothing", () => {
-  const g = empty(); g.v = 60; g.earnInv(INV_POINTS * 1.4); tap(g); for (let t = 0; t < INV_TIMES[0] + 0.1 && g.invOn; t += DT) { g.earnInv(INV_POINTS); g.step({}, DT); } assert.equal(g.invOn, false); assert.equal(g.stored, 0); assert.ok(Math.abs(g.inv - 0.4) < 1e-9);
+  const g = empty(); g.v = 60; g.stored = 1; g.inv = 0.4; tap(g); for (let t = 0; t < INV_TIMES[0] + 0.1 && g.invOn; t += DT) { g.earnInv(INV_POINTS[2]); g.step({}, DT); } assert.equal(g.invOn, false); assert.equal(g.stored, 0); assert.ok(Math.abs(g.inv - 0.4) < 1e-9);
   g.drain(); tap(g); assert.equal(g.invOn, false); assert.deepEqual(g.drain().map((e) => e.type), ["empty"]);
 });
 test("a tap in the air waits for the landing, and a crash loses everything stored", () => {

@@ -33,7 +33,7 @@ Arrows on the road lead to a gap between two cars. They light up as you line up,
 
 If you are about to hit a car, its lane turns orange, then red, and a white arrow swerves toward the way out. Follow it until the red is gone. Green arrows only ever mean a gap.
 
-Gaps and tricks also fill the invincibility bar. Each full bar is stored as a level, up to three. Tap W to spend everything you have stored: level 1 lasts 4 seconds, level 2 lasts 6 and level 3 lasts 8, and each is faster than the one before. You do not have to hold anything. Crash first and you lose what you stored.
+Gaps and tricks also fill the invincibility bar. Each full bar is stored as a level, up to three. Level 1 comes often, level 2 takes a good long run, and level 3 is rare. Holding a wheelie or a grind only counts a little. Tap W to spend everything you have stored: level 1 lasts 4 seconds, level 2 lasts 6 and level 3 lasts 8, and each is faster than the one before. You do not have to hold anything. Crash first and you lose what you stored.
 
 During the burst nothing can crash you, and any car you hit is smashed out of the way. At levels 1 and 2 you steer. At level 3 the bike weaves through traffic by itself and takes every gap it can, and the arrows only nudge it to one side.
 

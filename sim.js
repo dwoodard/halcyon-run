@@ -10,7 +10,7 @@ export const AIR_G = 10, SPIN_RATE = 7.4, FLIP_RATE = 7, ROLL_RATE = 7.4, ROLL_B
 export const NOSE_SLOW = 4;   // m/s lost per second in a stoppie, the whole way
 export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
-export const INV_POINTS = 2500, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points per level; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
+export const INV_POINTS = [2500, 6000, 15000], INV_HELD = 0.25, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points for each level on top of the one before, so level 1 comes often and level 3 hardly ever; how much of the points for holding a wheelie or grind count, or one long wheelie would fill it all; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
 export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_FILL = 8, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up; GAP_FILL: boost per second for riding the lit road to a gap
 export const WEAVE = { dt: 0.05, steps: 24, cell: 0.5, half: 15, moves: 3, every: 0.04 };   // the invincible weave: plan step (s), steps ahead, grid (m), cells each side, cells per step sideways, seconds between plans
 export const DANGER = { warn: 1.5, now: 0.7 };   // seconds before a hit that the lane turns orange, then red
@@ -103,8 +103,10 @@ export class Game {
   // stretched or refilled, so inv then counts down from 1. Crashing loses the bar and everything stored.
   earnInv(points) {
     if (this.invOn || this.stored >= INV_LEVELS) return;
-    this.inv += points / INV_POINTS;
-    while (this.inv >= 1 && this.stored < INV_LEVELS) { this.inv -= 1; this.stored++; this.emit("stored", { level: this.stored }); }
+    while (points > 0 && this.stored < INV_LEVELS) {
+      const cost = INV_POINTS[this.stored], need = (1 - this.inv) * cost; if (points < need) { this.inv += points / cost; break; }
+      points -= need; this.inv = 0; this.stored++; this.emit("stored", { level: this.stored });
+    }
     if (this.stored >= INV_LEVELS) this.inv = 1;
   }
   askBurst(tapped) {   // a tap in the air, on a ramp or on a rail waits until the bike is back on the road
@@ -141,7 +143,7 @@ export class Game {
     this.boost = Math.min(100, this.boost + (this.grind ? 10 : 6) * dt);
     // a manual joins the chain once it has been held for a moment, so tapping the key is not a trick
     this.held += dt; if (!this.counted && this.held > 0.5) { this.trick(kind, 100); this.counted = true; }
-    if (this.counted && this.chain) { const pts = (this.grind ? 220 : 120) * dt; this.chain.pts += pts; this.earnInv(pts); }
+    if (this.counted && this.chain) { const pts = (this.grind ? 220 : 120) * dt; this.chain.pts += pts; this.earnInv(pts * INV_HELD); }
     if (out && this.bal * safe > 0.3) { this.endBalance(); this.coast = safe < 0; return; }
     if (out) this.bal = clamp(this.bal, -0.98, 0.98);
     if (Math.abs(this.bal) >= 1) {
