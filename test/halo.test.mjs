@@ -18,9 +18,9 @@ test("brackets mark a gap with its distance, gold asks for boost, and an empty r
 });
 test("shooting the gap shows the headline, the points and the room on each side", { skip }, async () => {
   await gap(60, 5, 0); await page.until("__run.game.threading"); await page.until("__run.closeUp.zoom > 0.9 && __run.closeUp.slow > 0.9", 1500);
-  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); assert.ok(await page.js("__run.view.height > 5.5 && __run.view.down > 0.55 && __run.view.down < 0.8"), "the camera is high and looks forward");
-  await page.js("(()=>{window.__low=0;const f=()=>{__low=Math.max(__low,__run.view.bikeY);__run.closeUp.zoom>0.02&&requestAnimationFrame(f)};f()})()"); await page.until("+getComputedStyle(document.getElementById('shot')).opacity > 0.9", 2500); assert.equal(await page.js("__run.game.gapsShot"), 1); assert.equal(await page.js("__run.game.threading"), null); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
-  await sleep(1200); assert.ok(await page.js("__run.closeUp.zoom < 0.05 && __run.closeUp.slow === 0")); assert.ok(await page.js("__low") < 0.8, `the bike stays in view on the way down, lowest ${await page.js("__low")}`); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
+  assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0, "the headline waits for the close-up"); assert.ok(await page.js("__run.view.toHelmet < 2.4 && Math.abs(__run.view.down) < 0.3"), "the camera is right behind the helmet and looks forward");
+  await page.js("(()=>{window.__low=0;const f=()=>{__low=Math.max(__low,__run.view.helmetY);__run.closeUp.zoom>0.02&&requestAnimationFrame(f)};f()})()"); await page.until("+getComputedStyle(document.getElementById('shot')).opacity > 0.9", 2500); assert.equal(await page.js("__run.game.gapsShot"), 1); assert.equal(await page.js("__run.game.threading"), null); const text = await page.js("document.getElementById('clear').textContent"); assert.match(text, /^\d+ cm\d+ cm\+4\d\d$/);
+  await sleep(1200); assert.ok(await page.js("__run.closeUp.zoom < 0.05 && __run.closeUp.slow === 0")); assert.ok(await page.js("__low") < 0.8, `the rider stays in view on the way out, lowest ${await page.js("__low")}`); assert.equal(await page.js("+getComputedStyle(document.getElementById('shot')).opacity"), 0);
 });
 test("a car in the way gets an orange box, then red, and steering out of it says CLEAR", { skip }, async () => {
   await page.js("(()=>{const g=__run.game,box=document.getElementById('threat'),safe=document.getElementById('safe');window.__seen=[];window.__safe=0;const f=()=>{const s=box.style.visibility==='hidden'?'none':box.classList.contains('hot')?'red':'orange';if(__seen.at(-1)!==s)__seen.push(s);__safe=Math.max(__safe,+getComputedStyle(safe).opacity);window.__watch&&requestAnimationFrame(f)};window.__watch=true;f();Object.assign(g,{s:0,v:60,d:1.8,vd:0,safeT:0,boost:0,shots:[],cars:[{id:7001,kind:'sedan',lane:2,to:2,d:1.8,s:85,v:25,ahead:true,blink:0,turnT:0,tint:.3}]})})()");
@@ -35,7 +35,7 @@ test("an invincible boost weaves: gaps are counted in the toast, with no bracket
   await page.js("Object.assign(__run.game,{invOn:false,inv:0,invLevel:0,v:60,safeT:9});0");
 });
 test("the game keeps running when a burst ends", { skip }, async () => {
-  await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:1,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.until("!__run.game.invOn", 7000);
+  await page.js("Object.assign(__run.game,{v:60,safeT:0,stored:3,inv:0,cars:[]});0"); await page.key("keyDown", "KeyW"); await page.key("keyUp", "KeyW"); await page.until("__run.game.weave"); await page.js("__run.game.inv=0.15;0"); await page.until("!__run.game.invOn", 7000);
   const t = await page.js("__run.game.time"); await sleep(400); assert.ok(await page.js("__run.game.time") > t + 0.2, "frozen"); assert.deepEqual(page.errors, []);
 });
 test("at every window size the displays are on screen and clear of each other, riding, balancing and jumping", { skip }, async () => {

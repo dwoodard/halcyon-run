@@ -93,11 +93,18 @@ test("an invincible boost weaves: it takes most gaps, hits little, and stays off
   assert.ok(gaps / 60 > 0.15, `gaps per second ${gaps / 60}`); assert.ok(smashed / 60 < 0.25, `smashed per second ${smashed / 60}`); assert.equal(scrapes, 0);
 });
 test("steering leans on the weave without taking it over, and it ends with the burst", () => {
-  const side = (steer) => { const g = wild(4, 1); let sum = 0, n = 0; run(g, (x) => { x.inv = 1; return { steer }; }, 15, (x) => { sum += x.d; n++; }); return sum / n; };
-  assert.ok(side(1) > side(-1) + 2); const g = wild(1, 1); run(g, {}, 0.5); assert.ok(g.weave); run(g, {}, 4); assert.equal(g.weave, null);
+  const side = (steer) => { const g = wild(4, 3); let sum = 0, n = 0; run(g, (x) => { x.inv = 1; return { steer }; }, 15, (x) => { sum += x.d; n++; }); return sum / n; };
+  assert.ok(side(1) > side(-1) + 2); const g = wild(1, 3); run(g, {}, 0.5); assert.ok(g.weave); run(g, {}, 8); assert.equal(g.weave, null);
 });
 test("the weave ends in the same step as the burst, so nothing ever draws a weave that has no level", () => {
-  for (const seed of [1, 2, 3]) for (const level of [1, 2, 3]) { const g = wild(seed, level); let on = 0; run(g, {}, 9, (x) => { if (x.weave) { on++; assert.ok(x.invLevel > 0, `t ${x.time}`); } }); assert.ok(on > 100); assert.equal(g.invOn, false); }
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 3); let on = 0; run(g, {}, 9, (x) => { if (x.weave) { on++; assert.ok(x.invLevel > 0, `t ${x.time}`); } }); assert.ok(on > 100); assert.equal(g.invOn, false); }
+});
+test("levels 1 and 2 leave the steering to the rider, and gaps shot by hand pay in full", () => {
+  for (const level of [1, 2]) {
+    const g = charged(level); run(g, {}, 0.5, (x) => assert.equal(x.weave, null)); const d = g.d; run(g, { steer: 1 }, 0.4); assert.ok(g.d > d + 1.5); assert.equal(g.weave, null);
+    const h = charged(level); h.d = 0; run(h, (x) => ({ steer: Math.max(-1, Math.min(1, -x.d)) }), 1); h.d = 0; h.vd = 0; h.chain = null; h.cars = pair({ s: h.s + 40 }, { s: h.s + 42 }); run(h, {}, 1); assert.equal(h.gapsShot, 1); assert.equal(h.smashed, 0); assert.equal(h.chain.mult, 3);
+    const b = charged(level); b.s = 1000; let edge = 0; run(b, (x) => { x.inv = 1; return { steer: Math.max(-1, Math.min(1, -x.d * 0.8 + x.track.curve(x.s) * 150)) }; }, 20, (x) => { edge = Math.max(edge, Math.abs(x.d)); }); assert.ok(edge < HALF_ROAD - 1, `level ${level} edge ${edge}`);
+  }
 });
 test("a burst always comes to an end, and pays a big score, not an endless one", () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) { const g = wild(seed, 3); let top = 0; run(g, { gas: true, boost: true }, 9, (x) => { if (x.chain && x.invOn) top = Math.max(top, x.chain.pts * x.chain.mult); }); assert.equal(g.drain().some((e) => e.type === "fade"), true, `seed ${seed}`); assert.ok(top < 100000, `${top}`); }
@@ -119,6 +126,12 @@ test("the warning stays quiet on a clean line: a free lane, a gap, a ramp truck,
 test("the way out leads into the gap beside the car when there is one, and never into another car", () => {
   const g = empty(); g.v = 60; g.d = laneD(1); g.cars = pair({ s: 80 }, { s: 85 }); let out; run(g, { gas: true }, 1, (x) => { if (x.danger && x.shots.length) out ??= x.danger.out; }); assert.ok(Math.abs(out) < 0.3, `gap ${out}`);
   const h = empty(); h.v = 60; h.d = laneD(1); h.cars = [car({ s: 80 }), car({ id: 2, lane: 2, to: 2, d: laneD(2), s: 74, v: 25, kind: "van" })]; h.findShots = () => []; let way; run(h, { gas: true }, 1, (x) => { if (x.danger) way ??= x.danger.out; }); assert.ok(way < laneD(1) - 1, `way ${way}`);
+});
+test("riding the lit road to a gap fills boost a little, and only while on it", () => {
+  const ride = (d, steer = 0, cars = pair({ s: 100 }, { s: 109 })) => { const g = empty(); g.v = 60; g.d = d; g.boost = 20; g.cars = cars; run(g, { gas: true, steer }, 1.2); return g; };
+  const on = ride(0); assert.ok(on.filling); assert.ok(on.boost > 27 && on.boost < 31, `boost ${on.boost}`); assert.equal(on.gapsShot, 0);
+  assert.equal(ride(laneD(3)).boost, 20); assert.equal(ride(0, 0, []).boost, 20);
+  const full = empty(); full.v = 60; full.d = 0; full.boost = 99; full.cars = pair({ s: 100 }, { s: 109 }); run(full, { gas: true }, 1); assert.equal(full.boost, 100);
 });
 test("the help leaves a rider in the middle of a lane alone, and a ramp truck keeps its own pull", () => {
   const ride = (cars) => { const g = empty(); g.v = 60; g.d = laneD(1); g.cars = cars; run(g, { gas: true }, 1); return g; }, g = ride(pair({ s: 130 }, { s: 139 }));

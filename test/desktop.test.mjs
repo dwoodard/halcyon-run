@@ -48,12 +48,12 @@ const inGap = () => page.until("__run.closeUp.zoom > 0.93", 9000);
 const slide = (key, value) => page.js(`(()=>{const e=document.getElementById("tune-${key}");e.value=${value};e.dispatchEvent(new Event("input"))})()`);
 test("?tune: gaps keep coming by themselves, without a crash", { skip }, async () => {
   await page.open("seed=7&tune"); await page.key("keyDown", "Enter"); await page.key("keyUp", "Enter"); await page.until("__run.state === 'play'"); await page.until("__run.game.gapsShot >= 2", 25000); assert.equal(await page.js("__run.game.crashes"), 0); });
-test("?tune: the angle slider turns the camera, and the bike stays in view", { skip }, async () => {
-  const seen = []; for (const angle of [18, 45, 70]) { await page.until("__run.closeUp.zoom < 0.05", 5000); await slide("angle", angle); await inGap(); const v = await page.js("__run.view"); seen.push(v.down); assert.ok(v.bikeY > 0.4 && v.bikeY < 0.85, `${angle}: bike at ${v.bikeY}`); }
-  assert.ok(seen[0] < 0.45 && seen[1] > 0.6 && seen[1] < 0.8 && seen[2] > 0.88, String(seen));
+test("?tune: the angle slider turns the camera, and the rider stays in view", { skip }, async () => {
+  const seen = []; for (const angle of [5, 25, 50]) { await page.until("__run.closeUp.zoom < 0.05", 5000); await slide("angle", angle); await inGap(); const v = await page.js("__run.view"); seen.push(v.down); assert.ok(v.helmetY > 0.4 && v.helmetY < 0.9, `${angle}: helmet at ${v.helmetY}`); }
+  assert.ok(seen[0] < 0.3 && seen[1] > seen[0] + 0.2 && seen[2] > seen[1] + 0.2, String(seen));
 });
 test("?tune: the slow motion slider changes how long it lasts, and Reset puts it back", { skip }, async () => {
   const last = async (time) => { await page.until("__run.closeUp.slow === 0 && !__run.game.threading", 5000); await slide("time", time); await page.until("__run.game.threading", 9000); const t = Date.now(); await page.until("!__run.game.threading", 6000); return Date.now() - t; };
   const short = await last(0.4), long = await last(2); assert.ok(long > short * 2, `${short} ms, ${long} ms`);
-  await page.js("[...document.querySelectorAll('#tune button')].at(-1).click()"); assert.equal(await page.js("document.getElementById('tune-time').value + '/' + document.getElementById('tune-angle').value"), "1.2/45"); await sleep(50); assert.deepEqual(page.errors, []);
+  await page.js("[...document.querySelectorAll('#tune button')].at(-1).click()"); assert.equal(await page.js("document.getElementById('tune-time').value + '/' + document.getElementById('tune-angle').value"), "1.2/5"); await sleep(50); assert.deepEqual(page.errors, []);
 });

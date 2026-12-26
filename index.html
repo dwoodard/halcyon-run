@@ -27,6 +27,7 @@
   #invText { white-space: nowrap; } #pips { display: none; gap: 4px; margin: 0 auto 4px 14px; } #pips i { width: 20px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--lv) var(--p, 0%), #ffffff33 var(--p, 0%)); } #bars:is(.on, .dying, .ready) #pips { display: flex; }
   #bars:is(.on, .dying, .ready) #invLab { font-size: 17px; font-weight: 700; font-style: italic; color: var(--lv); } #bars.on #invBar, #bars.dying #invBar { height: 16px; margin-bottom: 4px; overflow: visible; }
   #bars.on #invBar i { background: linear-gradient(90deg, var(--from), var(--to)); box-shadow: 0 0 18px var(--lv); } #bars.dying #invBar i { background: #ff4a2e; box-shadow: 0 0 18px #ff4a2e99; }
+  #bars.filling #boostBar i { background: #fff; box-shadow: 0 0 14px var(--neon); }
   #aura { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(transparent 55%, color-mix(in srgb, var(--from, #ffb020) 40%, transparent)); } body.play #aura.on { opacity: 1; } body.play #aura.dying { opacity: .5; }
   #toast { left: 0; right: 0; top: 24%; text-align: center; font-size: 34px; font-weight: 800; font-style: italic; opacity: 0; } body.play #toast.on { opacity: 1; transition: none; }
   #chain { left: 50%; bottom: 13%; transform: translateX(-50%); width: min(680px, 60vw); text-align: center; font-weight: 800; font-style: italic; }
@@ -61,7 +62,7 @@
   <h1 id="title">Halcyon<span>Night Run</span></h1>
   <p id="sub">Open road, all night. Hit the glowing ramp trucks, throw tricks, and link them with wheelies and rail grinds. Bail and you lose the chain.</p>
   <button id="go" disabled>Loading</button>
-  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
+  <dl id="keys"><dt>↑ ↓ · Shift</dt><dd>Throttle, brake · boost</dd><dt>← →</dt><dd>Lean</dd><dt>W</dt><dd>Go invincible. Gaps and tricks fill the gold bar, which stores up to 3 levels: more is faster and longer, and level 3 steers itself. A crash loses them</dd><dt>Space</dt><dd>Hold and let go to jump</dd><dt>In the air</dt><dd>← → spin · ↑ ↓ flip · A D barrel roll (hold Shift to roll faster)</dd><dt>Tap A or D</dt><dd>Wheelie or stoppie: links tricks, balance with ↑ ↓</dd><dt>Hop onto a rail</dt><dd>Grind: balance with ← →, Space to jump off</dd><dt>Road arrows</dt><dd>A gap between two cars: get the arrows to light up. Gold means boost to make it</dd><dt>Red lane</dt><dd>You are about to hit that car: swerve where the white arrow points</dd><dt>C · M · P</dt><dd>Camera · mute · pause</dd></dl>
 </main>
 <script type="module">
 import * as THREE from "three";
@@ -141,7 +142,7 @@ function hud(dt) {
   $("score").textContent = Math.round(game.score).toLocaleString(); $("best").textContent = best ? `Best ${best.toLocaleString()}` : "";
   $("sector").textContent = `Sector ${game.sector}`; $("gate").textContent = `Next gate ${Math.max(0, Math.ceil(game.sector * SECTOR - game.s))} m`;
   $("speed").textContent = Math.round(game.v * MPH); $("boostBar").firstChild.style.transform = `scaleX(${game.boost / 100})`;
-  const on = game.invOn, dying = on && game.burstLeft < 1, cls = on ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls || (game.stored ? `ready l${game.stored}` : "")}`; $("aura").className = cls;
+  const on = game.invOn, dying = on && game.burstLeft < 1, cls = on ? (dying ? "dying" : `on l${game.invLevel}`) : ""; $("bars").className = `hud ${cls || (game.stored ? `ready l${game.stored}` : "")}${game.filling && game.boost < 100 ? " filling" : ""}`; $("aura").className = cls;
   $("invBar").firstChild.style.transform = `scaleX(${game.inv})`;
   $("invText").textContent = on ? `${game.burstLeft.toFixed(1)} s` : !game.stored ? `${Math.floor(game.inv * 100)}%` : touch ? (game.stored === INV_LEVELS ? "Full" : "Ready") : game.stored === INV_LEVELS ? "Full, press W" : "Press W";
   [...$("pips").children].forEach((e, i) => e.style.setProperty("--p", `${100 * (i < (game.invLevel || game.stored) ? 1 : !on && i === game.stored ? game.inv : 0)}%`));
@@ -149,9 +150,9 @@ function hud(dt) {
 }
 
 // ---- frame loop: rules in steps of at most 1/120 s, rendered once per frame
-const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
-// shooting a gap: slow motion and a camera high over the bike that looks forward through the gap, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
-const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 45, distance: 12.8, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down, metres to the spot it looks at, real seconds of slow motion, and how fast it swings up and back. Try others live with ?tune
+const STEP = 1 / 120, tailWorld = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), fwd = new THREE.Vector3(), helmet = new THREE.Vector3(), near3 = new THREE.Vector3();
+// shooting a gap: slow motion and a camera that moves in behind the helmet, from just before the gap until the bike is out. The slower rate for a faster pass keeps every close-up about as long
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), CLOSE = { angle: 5, distance: 1.6, time: 1.2, rise: 9, fall: 4.5 };   // the gap camera: degrees it looks down (normal riding is about 5), metres behind the helmet, real seconds of slow motion, and how fast it moves in and back out. Try others live with ?tune
 let closeT = 0, closeRate = 1, slowK = 0, zoom = 0, shotEvent = null, weaveK = 0, lastNear = 0, time = 0, snapCam = true, camD = 0, slow = 0, frames = 0, last = performance.now();
 function events() {
   for (const e of game.drain()) {
@@ -184,8 +185,13 @@ function placeCamera(dt, p) {
     const a = 0.75 + Math.sin(time * 0.13) * 0.35, r = 4.6; tmp.set(Math.cos(a) * r, 1.15, Math.sin(a) * r - 0.4); camPos.copy(bike.vehicle.localToWorld(tmp)); camLook.copy(bike.vehicle.localToWorld(tmp.set(0.2, 0.75, 1.1))); fov = 42; roll = 0;
   } else if (cam === 2 && !game.air) { camPos.copy(bike.leaner.localToWorld(tmp.copy(bike.eye))); camLook.copy(bike.leaner.localToWorld(tmp.set(bike.eye.x + 6, bike.eye.y - 0.35, 0))); roll = game.lean * 0.75; fov += 8; }
   else {
-    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, aim = 1 - (1 - z) ** 3, tilt = CLOSE.angle * Math.PI / 180, ahead = 5.8 * Math.cos(tilt), a = T.at(game.s - mix(back, CLOSE.distance * Math.cos(tilt) - ahead, z), mix(camD * 0.94, game.d, z)), b = T.at(game.s + mix(9, ahead, aim), mix(camD * 0.8 + game.d * 0.1, game.d, aim));   // aim leads the move up and trails the move down, so the bike stays in view
-    camPos.set(a.x, a.y + mix(up, CLOSE.distance * Math.sin(tilt), z) + game.z * 0.6 * (1 - z), a.z); camLook.set(b.x, b.y + 0.9 * (1 - z) + game.z * 0.75, b.z); fov = mix(fov, 60, z); roll *= 1 - z;   // rises with the bike but keeps the landing in view
+    const back = mix((cam === 1 ? 3.3 : 5.2) + rush * 0.5, 7.5, weaveK), up = mix(cam === 1 ? 1.25 : 2.1, 3.9, weaveK), z = zoom, a = T.at(game.s - back, camD * 0.94), b = T.at(game.s + 9, camD * 0.8 + game.d * 0.1);
+    camPos.set(a.x, a.y + up + game.z * 0.6, a.z); camLook.set(b.x, b.y + 0.9 + game.z * 0.75, b.z);   // rises with the bike but keeps the landing in view
+    if (z > 0.001) {   // the gap: straight in to just behind the helmet, still looking down the road. A little above it, so the helmet does not cover the gap
+      const tilt = CLOSE.angle * Math.PI / 180, far = CLOSE.distance, here = T.at(game.s, game.d), next = T.at(game.s + 10, game.d);
+      bike.leaner.localToWorld(helmet.set(bike.eye.x - 0.15, bike.eye.y, 0)); near3.copy(helmet).addScaledVector(fwd, -far * Math.cos(tilt)); near3.y += far * Math.sin(tilt) + 0.3;
+      camPos.lerp(near3, z); camLook.lerp(near3.add(tmp.set(next.x - here.x, next.y - here.y - 10 * Math.tan(tilt), next.z - here.z)), z); fov = mix(fov, 65, z);
+    }
   }
   shake = Math.max(0, shake - dt * 1.4); const j = (state === "play" ? 0.012 * rush * rush + (game.boosting ? 0.012 : 0) : 0) + shake * 0.22;
   camPos.x += Math.sin(time * 61) * j; camPos.y += Math.sin(time * 47) * j; camPos.z += Math.sin(time * 53) * j;
@@ -225,7 +231,7 @@ try {
   if (params.has("tune")) tune = (await import("./tune.js")).mountTune(CLOSE);
   scene.add(bike.vehicle); begin("title"); $("go").disabled = false; $("go").textContent = "Ride"; $("go").focus({ focusVisible: false });
   if (params.has("bot")) begin("play");
-  window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, get view() { const p = bike.vehicle.position; return { height: camera.position.y - p.y, down: -camera.getWorldDirection(new THREE.Vector3()).y, bikeY: (1 - p.clone().setY(p.y + 0.6).project(camera).y) / 2 }; }, renderer };   // for debugging and screenshots
+  window.__run = { get game() { return game; }, get state() { return state; }, get closeUp() { return { slow: slowK, zoom, rate: closeRate }; }, get view() { const h = bike.leaner.localToWorld(bike.eye.clone()); return { toHelmet: camera.position.distanceTo(h), down: -camera.getWorldDirection(new THREE.Vector3()).y, helmetY: (1 - h.project(camera).y) / 2 }; }, renderer };   // for debugging and screenshots
   renderer.setAnimationLoop(frame);
 } catch (e) { console.error(e); $("sub").textContent = `Could not load the game: ${e.message}. Serve this folder over http and open it in the browser.`; $("go").textContent = "Unavailable"; }
 </script>
