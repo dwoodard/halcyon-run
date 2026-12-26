@@ -11,7 +11,7 @@ export const NOSE_SLOW = 4;   // m/s lost per second in a stoppie, the whole way
 export const TIP_GRACE = 0.4;   // seconds of leaning the wrong way at the very edge before a wheelie or stoppie is a crash
 export const RAIL = { d: 9.3, z: 0.87 }, CHAIN_TIME = 2.5;   // guard rail line; seconds on the ground before a chain banks
 export const INV_POINTS = [2500, 6000, 15000], INV_HELD = 0.25, INV_LEVELS = 3, INV_TIMES = [4, 6, 8], INV_SPEED = [1.25, 1.5, 2];   // trick points for each level on top of the one before, so level 1 comes often and level 3 hardly ever; how much of the points for holding a wheelie or grind count, or one long wheelie would fill it all; levels that can be stored; seconds a burst lasts and what it multiplies boost speed by, for each level
-export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_FILL = 8, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up; GAP_FILL: boost per second for riding the lit road to a gap
+export const GAP_POINTS = 400, GAP_TIGHT = 200, GAP_VIEW = 260, GAP_LEAD = 0.13, GAP_FILL = 8, GAP_CATCH = 1.4, GAP_CATCH_BOOST = 1.7;   // shooting a gap: base points, extra for the tightest, metres ahead a gap is marked, metres from its line where the steering help starts, and the same while boosting (a lane centre is 1.8 away); GAP_LEAD: seconds before a gap that a clean line starts the close-up; GAP_FILL: boost per second for riding the lit road to a gap, where boosting uses none
 export const WEAVE = { dt: 0.05, steps: 24, cell: 0.5, half: 15, moves: 3, every: 0.04 };   // the invincible weave: plan step (s), steps ahead, grid (m), cells each side, cells per step sideways, seconds between plans
 export const DANGER = { warn: 1.5, now: 0.7 };   // seconds before a hit that the lane turns orange, then red
 const TAU = Math.PI * 2;
@@ -231,7 +231,7 @@ export class Game {
     else if ((this.air || this.manual || this.grind) && !this.boosting) {   // the throttle and brake keys are busy; a rail pulls the bike along
       if (this.grind) this.v = near(this.v, Math.max(this.v, V_MAX), 5 * dt);
     } else if (input.brake && !this.air && !this.manual && !this.grind) this.v = Math.max(0, this.v - 33.8 * dt);
-    else if (this.boosting) { this.v = Math.max(this.v, Math.min(top, this.v + (this.invOn ? 40 : 26) * surge * dt)); if (!this.invOn) this.boost = Math.max(0, this.boost - 26 * dt); }
+    else if (this.boosting) { this.v = Math.max(this.v, Math.min(top, this.v + (this.invOn ? 40 : 26) * surge * dt)); if (!this.invOn && !this.filling) this.boost = Math.max(0, this.boost - 26 * dt); }   // boosting is free on the lit road to a gap
     else if (this.v > V_MAX) this.v = Math.max(V_MAX, this.v - 9 * dt);
     else if (power && input.gas) this.v = Math.min(V_MAX, this.v + 17 * (1 - 0.8 * this.v / V_MAX) * dt);
     else this.v = Math.max(0, this.v - (1.5 + 0.002 * this.v * this.v) * dt);
@@ -330,7 +330,7 @@ export class Game {
       const A = KINDS[a.kind], B = KINDS[b.kind], reach = A.hl + B.hl, vc = (a.v + b.v) / 2, close = this.v - vc; if (Math.abs(a.s - b.s) > reach + 30) continue;
       const lo = Math.max(a.s - A.hl, b.s - B.hl), hi = Math.min(a.s + A.hl, b.s + B.hl), s = (lo + hi) / 2, dist = Math.max(0, s - this.s); if (this.s - BIKE.hl > Math.max(hi, s)) continue;
       const key = `${a.id}-${b.id}`, spare = dist < 12 ? 0 : old.has(key) ? 0.3 : 1.5, open = (t) => reach - Math.abs(a.s - b.s + (a.v - b.v) * t) > spare;   // needs more room to appear than to stay, so the mark does not flicker
-      const tb = this.boostTime(dist, vc), canBoost = !this.invOn && tb <= this.boost / 26, t = this.boosting && canBoost ? tb : dist / close;   // while boosting, count the speed still to come
+      const tb = this.boostTime(dist, vc), free = this.boosting && this.filling && this.shots[0]?.key === key, canBoost = !this.invOn && (free || tb <= this.boost / 26), t = this.boosting && canBoost ? tb : dist / close;   // while boosting, count the speed still to come; on the lit road the tank cannot run out
       let race = false;
       if (!(close > 8 && t < 5 && open(t))) { if (this.boosting || !canBoost || this.boost < 10 || !open(tb)) continue; race = true; }
       const left = a.d + A.hw, right = b.d - B.hw; out.push({ key, a, b, s, d: (left + right) / 2, free: (right - left) / 2 - BIKE.hw, race });

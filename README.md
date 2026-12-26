@@ -29,7 +29,7 @@ Lose the balance in a wheelie or stoppie and the wheel just drops back down. You
 
 Each trick adds points and a step of multiplier. Stop linking and the chain banks. Crash and you lose it.
 
-Arrows on the road lead to a gap between two cars. They light up as you line up, and the whole lane glows when you are on a line that clears both cars. Riding the glowing lane slowly fills your boost. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the arrows and let go, and the bike settles on them. The pull is stronger while you boost. On a clean line, time slows and the camera moves in right behind the helmet while you slip through. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.
+Arrows on the road lead to a gap between two cars. They light up as you line up, and the whole lane glows when you are on a line that clears both cars. Riding the glowing lane slowly fills your boost, even while you are boosting. Green means it will still be open when you get there. Gold means you only make it if you boost now. Steer onto the arrows and let go, and the bike settles on them. The pull is stronger while you boost. On a clean line, time slows and the camera moves in right behind the helmet while you slip through. Riding through pays 400 to 600 points and three steps of multiplier, with more for a tighter gap.
 
 If you are about to hit a car, its lane turns orange, then red, and a white arrow swerves toward the way out. Follow it until the red is gone. Green arrows only ever mean a gap.
 

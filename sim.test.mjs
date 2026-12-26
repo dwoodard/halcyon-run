@@ -133,6 +133,12 @@ test("riding the lit road to a gap fills boost a little, and only while on it", 
   assert.equal(ride(laneD(3)).boost, 20); assert.equal(ride(0, 0, []).boost, 20);
   const full = empty(); full.v = 60; full.d = 0; full.boost = 99; full.cars = pair({ s: 100 }, { s: 109 }); run(full, { gas: true }, 1); assert.equal(full.boost, 100);
 });
+test("boosting on the lit road to a gap uses no boost and still fills a little; off it, boost drains", () => {
+  const ride = (d, tank, cars = pair({ s: 100 }, { s: 109 })) => { const g = empty(); g.v = 60; g.d = d; g.boost = tank; g.cars = cars; run(g, { gas: true }, 0.05); const from = g.boost, lit = g.filling; let low = from; run(g, { gas: true, boost: true }, 1, (x) => { low = Math.min(low, x.boost); }); return { g, lit, low, from, up: g.boost - from }; };
+  for (const [tank, cars] of [[15], [50], [50, pair({ s: 120 }, { s: 124, v: 28 })]]) { const on = ride(0, tank, cars);   // the last pair is only made by boosting all the way, on more than the tank holds
+    assert.ok(on.lit && on.g.filling && on.g.boosting, `tank ${tank}`); assert.equal(on.low >= on.from, true); assert.ok(on.up > 6 && on.up < 10, `up ${on.up}`); assert.equal(on.g.gapsShot, 0); }
+  assert.ok(ride(laneD(3), 50).up < -20); assert.ok(ride(0, 50, []).up < -20);
+});
 test("a quick down-up is a wheelie, a quick up-down a stoppie, and slow or repeated presses are neither", () => {
   const play = (...presses) => { const f = new Flick(); return presses.map(([dir, ms]) => f.press(dir, ms)); };
   assert.deepEqual(play([-1, 0], [1, 120]), [0, 1]); assert.deepEqual(play([1, 0], [-1, 120]), [0, -1]); assert.deepEqual(play([-1, 0], [1, FLICK + 40]), [0, 0]); assert.deepEqual(play([1, 0], [1, 100]), [0, 0]);
